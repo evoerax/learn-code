@@ -1,79 +1,144 @@
 ---
-title: DPO Direct Preference Optimization
-description: 'Aligning models without reinforcement learning'
+title: DPO
+description: 'Direct Preference Optimization for alignment'
 ---
 
-# DPO Direct Preference Optimization
+# DPO
 
-DPO (Rafailov et al., 2023) simplifies alignment by reformulating it as a classification problem.
-
----
-
-## DPO vs RLHF
-
-```
-RLHF:
-1. Train reward model on human preferences
-2. Fine-tune with PPO using reward + KL penalty
-
-DPO:
-1. Train reward model on human preferences  
-2. Derive optimal policy directly in closed form
-```
+DPO (Rafailov et al., 2023) aligns language models without reinforcement learning.
 
 ---
 
-## The DPO Loss
+## Problem with RLHF
 
 ```python
-def dpo_loss(model, ref_model, chosen, rejected, beta=0.1):
+# RLHF requires:
+# 1. Train reward model from human preferences
+# 2. Fine-tune policy with PPO using reward
+
+# DPO removes this complexity by:
+# - Direct preference loss on policy
+# - No explicit reward model
+# - No PPO
+```
+
+---
+
+## DPO Loss
+
+```python
+def dpo_loss(policy_logps, ref_logps, chosen_rewards, rejected_rewards, beta=0.1):
     """
-    chosen: preferred response tokens
-    rejected: dispreferred response tokens
-    beta: temperature controlling KL penalty strength
+    DPO directly optimizes against preference data
+
+    policy_logps:    log π(y|x) for chosen/rejected
+    ref_logps:       log π_ref(y|x) for chosen/rejected
+    beta:            temperature for KL term
     """
-    # Policy probabilities
-    pi_chosen = model(chosen).log_prob()
-    pi_rejected = model(rejected).log_prob()
-    
-    # Reference probabilities
-    ref_chosen = ref_model(chosen).log_prob()
-    ref_rejected = ref_model(rejected).log_prob()
-    
-    # Log ratios
-    log_ratio_chosen = (pi_chosen - ref_chosen).sum(-1)
-    log_ratio_rejected = (pi_rejected - ref_rejected).sum(-1)
-    
-    # DPO loss
-    logits = log_ratio_chosen - log_ratio_rejected
-    loss = -F.logsigmoid(logits / beta).mean()
-    
+    # Compute log ratios
+    chosen_log_ratio = policy_logps[0] - ref_logps[0]
+    rejected_log_ratio = policy_logps[1] - ref_logps[1]
+
+    # Policy log ratio is the learned "reward"
+    chosen_rewards = beta * chosen_log_ratio
+    rejected_rewards = beta * rejected_log_ratio
+
+    # Bradley-Terry preference loss
+    reward_diff = chosen_rewards - rejected_rewards
+    loss = -F.logsigmoid(reward_diff).mean()
+
     return loss
 ```
 
 ---
 
-## Why DPO Works
-
-The DPO objective implicitly maximizes a reward while staying close to the reference:
+## Complete Training
 
 ```python
-# Equivalent to:
-reward = (log_ratio_chosen - log_ratio_rejected) / beta
+class DPO:
+    def __init__(self, model, ref_model, beta=0.1):
+        self.model = model
+        self.ref_model = ref_model
+        self.beta = beta
 
-# But DPO is more stable than directly optimizing reward
-# because it doesn't require a separate reward model phase
+    def train(self, preference_data):
+        """
+        preference_data: [{
+            'prompt': str,
+            'chosen': str,
+            'rejected': str
+        }, ...]
+        """
+        # Compute log probs under policy
+        chosen_logps = self.get_log_probs(prompt, chosen)
+        rejected_logps = self.get_log_probs(prompt, rejected)
+
+        # Compute log probs under reference (frozen)
+        with torch.no_grad():
+            ref_chosen_logps = self.ref_model.get_log_probs(prompt, chosen)
+            ref_rejected_logps = self.ref_model.get_log_probs(prompt, rejected)
+
+        # DPO loss
+        loss = dpo_loss(
+            [chosen_logps, rejected_logps],
+            [ref_chosen_logps, ref_rejected_logps],
+            None, None, self.beta
+        )
+
+        loss.backward()
+        self.optimizer.step()
+        self.optimizer.zero_grad()
+
+        return loss.item()
 ```
 
 ---
 
-## Comparison
+## vs RLHF
 
 | Aspect | RLHF | DPO |
 |--------|------|-----|
-| **Complexity** | 3 stages | 2 stages |
-| **Training time** | Days | Hours |
-| **Memory** | Large (4 models) | Moderate (2 models) |
-| **Stability** | Sensitive | More stable |
-| **Sample efficiency** | Lower | Higher |
-| **Best for** | Complex tasks | General alignment |
+| **Reward model** | Explicit, trained separately | Implicit in policy |
+| **RL algorithm** | PPO with KL penalty | Direct preference loss |
+| **Complexity** | 3-phase pipeline | Single phase |
+| **Stability** | Can be unstable | More stable |
+| **Memory** | Needs reward model | Single model |
+| **Samples** | Needs preference data | Same as RLHF |
+
+---
+
+## Why DPO Works
+
+```python
+# DPO reparameterizes the reward:
+# Instead of learning r(x,y), we learn π(y|x)
+
+# Preference probability (Bradley-Terry):
+# P(prefer y1 > y2) = σ(r(x,y1) - r(x,y2))
+
+# DPO gradient:
+# ∇θ log P(y_w > y_l | x, πθ) ∝ (1 - P(y_w > y_l)) ∇θ log πθ(y|x)
+
+# This is equivalent to:
+# - Increasing log prob of preferred response
+# - Decreasing log prob of rejected response
+# - With KL regularization to stay close to reference
+```
+
+---
+
+## Key Hyperparameters
+
+| Parameter | Typical | Effect |
+|-----------|---------|--------|
+| **β (temperature)** | 0.1-0.3 | Controls KL strength |
+| **Learning rate** | 1e-6 to 1e-5 | Same as SFT |
+| **Reference model** | SFT model | Frozen, KL anchor |
+
+---
+
+## Limitations
+
+- **Needs high-quality preferences** — garbage in, garbage out
+- **Less explored** — newer method, fewer tricks known
+- **Sensitive to β** — too high = ignores preferences, too low = drifts

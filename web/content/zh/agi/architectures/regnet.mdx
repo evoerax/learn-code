@@ -1,0 +1,93 @@
+---
+title: RegNet
+description: 'Facebook AI 的简洁高效网络设计'
+---
+
+# RegNet
+
+RegNet (Radosavovic et al., 2020) 发现 **恒定 bottleneck 比例** 和 **逐阶段递减宽度** 能创造高效网络。
+
+---
+
+## 设计空间
+
+```
+Stage 1:  d=2, w=64, bottleneck=1
+Stage 2:  d=3, w=96, bottleneck=1
+Stage 3:  d=6, w=192, bottleneck=2
+Stage 4:  d=2, w=432, bottleneck=2
+```
+
+关键洞察：早期阶段 **用更少参数**，后期阶段 **用更多参数**。
+
+---
+
+## 组件
+
+```python
+class RegNetBlock(nn.Module):
+    def __init__(self, in_channels, out_channels, stride=1, bottleneck=1):
+        super().__init__()
+        mid_channels = out_channels // bottleneck
+
+        # 3x3 depthwise 或 group conv
+        self.conv = nn.Conv2d(in_channels, mid_channels, 3, stride, 1, groups=bottleneck)
+        self.bn = nn.BatchNorm2d(mid_channels)
+        self.act = nn.ReLU()
+
+        # 1x1 投影
+        self.proj = nn.Conv2d(mid_channels, out_channels, 1)
+
+    def forward(self, x):
+        x = self.conv(x)
+        x = self.bn(x)
+        x = self.act(x)
+        return self.proj(x)
+```
+
+---
+
+## 设计原则
+
+| 原则 | 描述 |
+|------|------|
+| **Bottleneck 比例** | 保持为 1 (无扩展) — 最高效 |
+| **宽度递减** | 每个阶段比前一阶段窄 |
+| **阶段深度** | 后期阶段深度更大 |
+| **组宽度** | 每组的宽度在所有块中相同 |
+
+---
+
+## 变体
+
+| 模型 | Top-1 | 参数量 | FLOPs | GPU 训练 |
+|------|-------|--------|-------|----------|
+| **RegNetX-200M** | 73.9% | 3.2M | 200M | 快 |
+| **RegNetX-400M** | 76.0% | 6.4M | 400M | 快 |
+| **RegNetX-800M** | 77.0% | 9.2M | 800M | 快 |
+| **RegNetX-1.6G** | 78.0% | 17.3M | 1.6G | 中等 |
+| **RegNetX-3.2G** | 78.5% | 36.5M | 3.2G | 中等 |
+| **RegNetX-4G** | 78.9% | 22.1M | 4.0G | 中等 |
+| **RegNetX-6.4G** | 79.4% | 39.6M | 6.4G | 慢 |
+| **RegNetX-12G** | 80.0% | 77.0M | 12.0G | 慢 |
+
+---
+
+## vs EfficientNet
+
+| 方面 | EfficientNet | RegNet |
+|------|--------------|--------|
+| **设计** | NAS 优化 | 手动 |
+| **缩放** | 复合缩放 | 仅宽度/深度 |
+| **训练** | 更长 | 更短 |
+| **FLOPs** | 更优 Pareto | 相似 |
+| **实现** | 复杂 | 简单 |
+
+---
+
+## 核心要点
+
+- **简单设计原则** 在效率上击败复杂 NAS
+- **恒定 bottleneck 比例** (无扩展) 是关键
+- **跨阶段宽度递减** 是自然且高效的
+- **组卷积** 提供高效的参数使用

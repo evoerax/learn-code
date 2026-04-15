@@ -1,0 +1,132 @@
+---
+title: PPG
+description: 'Phasic Policy Gradient'
+---
+
+# PPG
+
+PPG (Cobbe et al., 2021) combines policy gradient with auxiliary value function training.
+
+---
+
+## Problem with PPO
+
+PPO shares the value function and policy in a single network, which can cause:
+- **Value function overfitting** — hurts policy
+- **Auxiliary loss interference** — V loss competes with policy loss
+
+---
+
+## PPG Solution
+
+```python
+class PPG:
+    """
+    Phasic Policy Gradient:
+    1. Alternates between policy and auxiliary phases
+    2. Uses separate optimization for value function
+    3. Adds auxiliary tasks for better representations
+    """
+
+    def policy_phase(self, env, policy, data):
+        """Standard PPO policy update"""
+        for _ in range(self.ppo_epochs):
+            # PPO loss (clipped surrogate)
+            loss = ppo_loss(old_log_probs, new_log_probs, advantages)
+            loss.backward()
+            self.policy_optimizer.step()
+
+    def aux_phase(self, env, policy, data):
+        """Auxiliary phase: train value function + auxiliary head"""
+        for _ in range(self.aux_epochs):
+            states, actions, returns = data
+
+            # Value function update (independent of policy)
+            values = policy.value_head(states)
+            value_loss = F.mse_loss(values.squeeze(), returns)
+
+            # Auxiliary task (e.g., reward prediction)
+            if hasattr(policy, 'aux_head'):
+                aux_targets = compute_aux_targets(data)
+                aux_loss = F.mse_loss(policy.aux_head(states), aux_targets)
+            else:
+                aux_loss = 0
+
+            # Joint auxiliary loss
+            total_loss = value_loss + 0.1 * aux_loss
+            total_loss.backward()
+            self.policy_optimizer.step()
+```
+
+---
+
+## Architecture
+
+```python
+class PPGNetwork(nn.Module):
+    def __init__(self, state_dim, action_dim):
+        super().__init__()
+        # Shared encoder
+        self.encoder = nn.Sequential(
+            nn.Linear(state_dim, 256),
+            nn.ReLU()
+        )
+
+        # Policy head
+        self.actor = nn.Linear(256, action_dim)
+
+        # Value head
+        self.critic = nn.Linear(256, 1)
+
+        # Auxiliary head (new in PPG)
+        self.aux_head = nn.Linear(256, num_aux_tasks)
+
+    def forward(self, x):
+        h = self.encoder(x)
+        return {
+            'policy': F.softmax(self.actor(h), dim=-1),
+            'value': self.critic(h),
+            'aux': self.aux_head(h)
+        }
+```
+
+---
+
+## Training Schedule
+
+```
+PPO Phase (N iterations) → PPG Phase (M iterations) → Repeat
+
+PPO Phase:
+- Collect data with current policy
+- Standard PPO policy + value update
+
+PPG Phase:
+- Freeze policy (don't update actor)
+- Train value function to convergence
+- Train auxiliary heads
+- Copy value weights back if needed
+```
+
+---
+
+## vs PPO
+
+| Aspect | PPO | PPG |
+|--------|------|-----|
+| **Value function** | Shared, co-optimized | Separate optimization |
+| **Auxiliary tasks** | ✗ | ✓ |
+| **Training phases** | Single | Alternating |
+| **Value accuracy** | Can drift | More stable |
+| **Complexity** | Simple | Moderate |
+
+---
+
+## When to Use PPG
+
+| Scenario | Recommendation |
+|----------|----------------|
+| **Simple tasks** | PPO (simpler) |
+| **Long-horizon tasks** | PPG (better value) |
+| **Multi-objective** | PPG (auxiliary helps) |
+| **Pixel inputs** | PPG (aux representation) |

@@ -1,0 +1,107 @@
+---
+title: RND
+description: 'Random Network Distillation for exploration'
+---
+
+# RND
+
+RND (Burda et al., 2019) uses the prediction error of a randomly initialized network as an intrinsic reward signal for exploration.
+
+---
+
+## Core Idea
+
+```python
+class RND:
+    def __init__(self, state_dim):
+        # Fixed random target network
+        self.target = nn.Sequential(
+            nn.Linear(state_dim, 64),
+            nn.ReLU(),
+            nn.Linear(64, 64)
+        )
+        # Predictor network (trained to predict target)
+        self.predictor = nn.Sequential(
+            nn.Linear(state_dim, 64),
+            nn.ReLU(),
+            nn.Linear(64, 64)
+        )
+
+    def intrinsic_reward(self, state):
+        target_out = self.target(state)
+        pred_out = self.predictor(state)
+        return F.mse_loss(pred_out, target_out, reduction='none').mean(-1)
+```
+
+---
+
+## Why It Works
+
+| Property | Explanation |
+|----------|-------------|
+| **Novelty signal** | Novel states → higher prediction error |
+| **Stationary target** | Random network doesn't change → stable signal |
+| **Simple** | Just MSE between two networks |
+| **Effective** | Works well in sparse reward tasks |
+
+---
+
+## Algorithm
+
+```python
+def rnd_ppo(env, num_steps=2048):
+    rnd = RND(state_dim)
+
+    for episode in range(num_episodes):
+        batch = collect_trajectories(env, policy, num_steps)
+
+        # Compute intrinsic reward
+        intrinsic_rewards = []
+        for state in batch.states:
+            intr_r = rnd.intrinsic_reward(state)
+            intrinsic_rewards.append(intr_r)
+
+        # Combine with extrinsic reward
+        combined_rewards = batch.rewards + 0.5 * np.array(intrinsic_rewards)
+
+        # Update RND predictor
+        for state in batch.states:
+            target_out = rnd.target(state).detach()
+            pred_out = rnd.predictor(state)
+            rnd_loss = F.mse_loss(pred_out, target_out)
+            rnd_optimizer.zero_grad()
+            rnd_loss.backward()
+            rnd_optimizer.step()
+
+        # Standard PPO update with combined rewards
+        ppo_update(batch, combined_rewards)
+```
+
+---
+
+## Hyperparameters
+
+| Parameter | Typical Value | Effect |
+|-----------|---------------|--------|
+| **Intrinsic coeff** | 0.5-2.0 | Balance exploration vs task |
+| **Normalize rewards** | Yes | Stable training |
+| **Predictor update freq** | Every step | Stable signal |
+
+---
+
+## vs Other Exploration Methods
+
+| Method | Approach | Pros | Cons |
+|--------|----------|------|------|
+| **ε-greedy** | Random actions | Simple | Inefficient |
+| **UCB** | Optimism in uncertainty | Principled | Requires tabular |
+| **Entropy bonus** | Maximize policy entropy | Gradient-friendly | Weak signal |
+| **RND** | Novelty via prediction error | Scales to pixels | Needs normalization |
+
+---
+
+## Applications
+
+- **Montezuma's Revenge** (sparse reward)
+- **Pitfall** (long-horizon exploration)
+- **General video game playing**

@@ -1,0 +1,121 @@
+---
+title: QR-DQN
+description: 'Quantile Regression DQN for risk-sensitive RL'
+---
+
+# QR-DQN
+
+QR-DQN (Dabney et al., 2018) uses quantile regression to learn the full distribution of returns, enabling risk-aware decision making.
+
+---
+
+## Problem with Standard DQN
+
+Standard DQN learns only the **mean** Q-value:
+
+```
+Q(s,a) = E[R(s,a)]
+```
+
+This loses information about return distribution:
+- Two actions may have same mean but different risk
+- Mean doesn't capture downside/downside variance
+
+---
+
+## Quantile Regression
+
+Instead of single Q-value, learn a distribution over returns:
+
+```python
+class QRDQN(nn.Module):
+    def __init__(self, state_dim, action_dim, n_quantiles=200):
+        super().__init__()
+        self.n_quantiles = n_quantiles
+        self.quantile_dim = 64  # Each quantile has its own representation
+
+        self.network = nn.Sequential(
+            nn.Linear(state_dim, 128),
+            nn.ReLU(),
+            nn.Linear(128, 128),
+            nn.ReLU(),
+            nn.Linear(128, action_dim * n_quantiles)
+        )
+
+    def forward(self, state):
+        q_dist = self.network(state)
+        # Shape: (batch, action_dim * n_quantiles)
+        return q_dist.view(-1, self.n_quantiles, action_dim)
+```
+
+---
+
+## Quantile Loss
+
+```python
+def quantile_loss(quantiles, target_quantiles, actions, batch_size, n_quantiles):
+    """
+    Quantile regression loss:
+    - Predict quantile values at fixed quantile fractions τ₁,...,τ_N
+    - Use quantile regression loss for each τ
+    """
+    # Get chosen action's quantile values
+    chosen_quantiles = quantiles.gather(2, actions.unsqueeze(-1).expand(batch_size, 1, n_quantiles))
+    chosen_quantiles = chosen_quantiles.squeeze(1)  # (batch, n_quantiles)
+
+    # Compute quantile fraction (τ in paper)
+    tau = torch.linspace(0, 1, n_quantiles + 2)[1:-1].to(quantiles.device)
+
+    # Quantile regression loss
+    td_errors = target_quantiles.unsqueeze(1) - chosen_quantiles.unsqueeze(2)
+    huber_loss = torch.where(
+        td_errors > 0,
+        tau * td_errors,
+        (tau - 1) * td_errors
+    )
+    loss = huber_loss.abs().mean()
+
+    return loss
+```
+
+---
+
+## Risk Sensitivity
+
+By choosing different quantile fractions, we can control risk:
+
+| Quantile | Risk Preference |
+|----------|-----------------|
+| **τ = 0.1** (low) | Risk-averse (avoid bad outcomes) |
+| **τ = 0.5** | Median (balanced) |
+| **τ = 0.9** (high) | Risk-seeking (chase good outcomes) |
+
+```python
+# Conservative: focus on low quantiles
+risky_action = torch.quantile(q_dist, quantile_fraction=0.1, dim=1)
+
+# Aggressive: focus on high quantiles
+optimistic_action = torch.quantile(q_dist, quantile_fraction=0.9, dim=1)
+```
+
+---
+
+## vs Standard DQN
+
+| Aspect | DQN | QR-DQN |
+|--------|-----|--------|
+| **Output** | Single Q(s,a) | N quantile values |
+| **Loss** | MSE on mean | Quantile regression |
+| **Risk control** | ✗ | ✓ (via quantile selection) |
+| **Distribution** | ✗ | ✓ |
+| **Training** | Simpler | More complex |
+
+---
+
+## Extensions
+
+| Algorithm | Innovation |
+|-----------|------------|
+| **IQN** | Implicit quantile networks, continuous τ |
+| **FQF** | Fully parameterized quantile function |
+| **RedQ** | Multi-target for variance reduction |

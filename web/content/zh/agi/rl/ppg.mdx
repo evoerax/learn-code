@@ -1,0 +1,132 @@
+---
+title: PPG
+description: '阶段策略梯度'
+---
+
+# PPG
+
+PPG (Cobbe et al., 2021) 将策略梯度与辅助价值函数训练相结合。
+
+---
+
+## PPO 的问题
+
+PPO 在单个网络中共享价值函数和策略，这可能导致：
+- **价值函数过拟合** — 损害策略
+- **辅助损失干扰** — V 损失与策略损失竞争
+
+---
+
+## PPG 解决方案
+
+```python
+class PPG:
+    """
+    阶段策略梯度:
+    1. 在策略和辅助阶段之间交替
+    2. 使用独立优化价值函数
+    3. 添加辅助任务以获得更好的表示
+    """
+
+    def policy_phase(self, env, policy, data):
+        """标准 PPO 策略更新"""
+        for _ in range(self.ppo_epochs):
+            # PPO 损失 (裁剪代理)
+            loss = ppo_loss(old_log_probs, new_log_probs, advantages)
+            loss.backward()
+            self.policy_optimizer.step()
+
+    def aux_phase(self, env, policy, data):
+        """辅助阶段: 训练价值函数 + 辅助头"""
+        for _ in range(self.aux_epochs):
+            states, actions, returns = data
+
+            # 价值函数更新 (独立于策略)
+            values = policy.value_head(states)
+            value_loss = F.mse_loss(values.squeeze(), returns)
+
+            # 辅助任务 (如奖励预测)
+            if hasattr(policy, 'aux_head'):
+                aux_targets = compute_aux_targets(data)
+                aux_loss = F.mse_loss(policy.aux_head(states), aux_targets)
+            else:
+                aux_loss = 0
+
+            # 联合辅助损失
+            total_loss = value_loss + 0.1 * aux_loss
+            total_loss.backward()
+            self.policy_optimizer.step()
+```
+
+---
+
+## 架构
+
+```python
+class PPGNetwork(nn.Module):
+    def __init__(self, state_dim, action_dim):
+        super().__init__()
+        # 共享编码器
+        self.encoder = nn.Sequential(
+            nn.Linear(state_dim, 256),
+            nn.ReLU()
+        )
+
+        # 策略头
+        self.actor = nn.Linear(256, action_dim)
+
+        # 价值头
+        self.critic = nn.Linear(256, 1)
+
+        # 辅助头 (PPG 新增)
+        self.aux_head = nn.Linear(256, num_aux_tasks)
+
+    def forward(self, x):
+        h = self.encoder(x)
+        return {
+            'policy': F.softmax(self.actor(h), dim=-1),
+            'value': self.critic(h),
+            'aux': self.aux_head(h)
+        }
+```
+
+---
+
+## 训练调度
+
+```
+PPO 阶段 (N 次迭代) → PPG 阶段 (M 次迭代) → 重复
+
+PPO 阶段:
+- 用当前策略收集数据
+- 标准 PPO 策略 + 价值更新
+
+PPG 阶段:
+- 冻结策略 (不更新 actor)
+- 训练价值函数至收敛
+- 训练辅助头
+- 如需要复制价值权重
+```
+
+---
+
+## vs PPO
+
+| 方面 | PPO | PPG |
+|------|-----|-----|
+| **价值函数** | 共享, 联合优化 | 独立优化 |
+| **辅助任务** | ✗ | ✓ |
+| **训练阶段** | 单一 | 交替 |
+| **价值准确性** | 可能漂移 | 更稳定 |
+| **复杂度** | 简单 | 中等 |
+
+---
+
+## 何时使用 PPG
+
+| 场景 | 建议 |
+|------|------|
+| **简单任务** | PPO (更简单) |
+| **长视野任务** | PPG (价值更好) |
+| **多目标** | PPG (辅助有帮助) |
+| **像素输入** | PPG (辅助表示) |

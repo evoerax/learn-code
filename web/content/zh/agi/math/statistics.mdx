@@ -1,0 +1,118 @@
+---
+title: Statistics
+description: '概率分布和统计检验'
+---
+
+# 统计学
+
+机器学习和强化学习的基本统计概念。
+
+---
+
+## 概率分布
+
+```python
+import torch
+from torch.distributions import *
+
+# 高斯分布（正态）
+N = Normal(loc=0.0, scale=1.0)
+samples = N.sample((100,))
+
+# 伯努利分布
+B = Bernoulli(probs=0.5)
+samples = B.sample((100,))
+
+# 类别分布
+C = Categorical(probs=torch.tensor([0.1, 0.2, 0.3, 0.4]))
+samples = C.sample((100,))
+
+# 指数分布
+E = Exponential(rate=1.0)
+
+# Beta 分布
+Bt = Beta(concentration1=2.0, concentration2=5.0)
+```
+
+---
+
+## 关键分布
+
+| 分布 | 用途 | 参数 |
+|------|------|------|
+| **高斯** | 回归、噪声 | μ, σ² |
+| **伯努利** | 二元结果 | p |
+| **类别** | 多分类 | p₁,...,pₖ |
+| **泊松** | 计数数据 | λ |
+| **指数** | 事件间隔 | rate |
+| **Beta** | 概率 | α, β |
+
+---
+
+## 统计检验
+
+```python
+# 均值 t 检验
+from scipy import stats
+
+# 双样本 t 检验
+t_stat, p_value = stats.ttest_ind(group1, group2)
+
+# 配对 t 检验
+t_stat, p_value = stats.ttest_rel(before, after)
+
+# 卡方检验
+chi2, p_value = stats.chisquare(observed, expected)
+
+# KS 检验分布
+ks_stat, p_value = stats.kstest(samples, 'norm')
+```
+
+---
+
+## 置信区间
+
+```python
+def confidence_interval(data, confidence=0.95):
+    n = len(data)
+    mean = np.mean(data)
+    se = stats.sem(data)  # 标准误差
+    h = se * stats.t.ppf((1 + confidence) / 2, n - 1)
+    return mean - h, mean + h
+
+# 95% CI: mean ± 1.96 * SE (大样本时)
+```
+
+---
+
+## 贝叶斯统计
+
+```python
+# 先验、似然、后验
+# Posterior ∝ Likelihood × Prior
+
+# 使用 PyMC 进行贝叶斯推断
+import pymc as pm
+
+with pm.Model():
+    # 先验
+    theta = pm.Beta('theta', alpha=1, beta=1)
+
+    # 似然
+    obs = pm.Bernoulli('obs', p=theta, observed=data)
+
+    # 后验
+    trace = pm.sample(1000)
+```
+
+---
+
+## RL 常用统计
+
+| 指标 | 公式 | 用途 |
+|------|------|------|
+| **平均回报** | E[∑ r_t] | 性能 |
+| **回报方差** | Var[∑ r_t] | 稳定性 |
+| **置信区间** | μ ± 1.96σ/√n | 显著性 |
+| **效应量** | (μ₁ - μ₂)/σ | 实际显著性 |
+| **样本效率** | 到阈值的 episode 数 | 算法比较 |

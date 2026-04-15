@@ -1,0 +1,137 @@
+---
+title: MCTS
+description: 'Monte Carlo Tree Search for planning'
+---
+
+# MCTS
+
+MCTS (Monte Carlo Tree Search) uses random sampling to find optimal decisions, famously used in AlphaGo.
+
+---
+
+## The Four Steps
+
+```
+1. Selection    - Navigate tree to select best child (UCB)
+2. Expansion    - Add new child node(s)
+3. Simulation   - Random rollout from new node
+4. Backprop     - Update statistics up the tree
+```
+
+```python
+class MCTSNode:
+    def __init__(self, state, parent=None, action=None):
+        self.state = state
+        self.parent = parent
+        self.action = action
+        self.children = {}  # action -> MCTSNode
+        self.visit_count = 0
+        self.value_sum = 0.0
+
+    def is_fully_expanded(self):
+        return len(self.children) == len(self.state.legal_actions())
+
+    def best_child(self, c_param=1.4):
+        # UCB1: exploitation + exploration
+        def ucb(node):
+            if node.visit_count == 0:
+                return float('inf')
+            return node.value_sum / node.visit_count + \
+                   c_param * math.sqrt(math.log(self.visit_count) / node.visit_count)
+        return max(self.children.values(), key=ucb)
+```
+
+---
+
+## Complete Algorithm
+
+```python
+def mcts(root, num_simulations=1000):
+    for _ in range(num_simulations):
+        node = root
+
+        # 1. Selection: descend to leaf
+        while node.is_fully_expanded() and not node.is_terminal():
+            node = node.best_child()
+
+        # 2. Expansion: add child if not terminal
+        if not node.is_terminal():
+            action = random.choice(node.untried_actions())
+            node = node.add_child(action)
+
+        # 3. Simulation: random rollout
+        payoff = simulate_random(node.state)
+
+        # 4. Backpropagation
+        while node is not None:
+            node.visit_count += 1
+            node.value_sum += payoff
+            node = node.parent
+
+    return root.best_child(policy='visit_count')
+```
+
+---
+
+## UCB (Upper Confidence Bound)
+
+```python
+def ucb(node, parent_visits, c=1.4):
+    """
+    UCB1 = Q(a) + c * sqrt(ln(N) / n)
+    where:
+    - Q(a) = exploitation term (average value)
+    - N = parent visit count
+    - n = child visit count
+    - c = exploration constant
+    """
+    if node.visit_count == 0:
+        return float('inf')
+
+    exploitation = node.value_sum / node.visit_count
+    exploration = c * math.sqrt(math.log(parent_visits) / node.visit_count)
+
+    return exploitation + exploration
+```
+
+---
+
+## Variants
+
+| Variant | Selection | Use Case |
+|---------|-----------|----------|
+| **UCB1** | Standard UCB | Games, simple domains |
+| **PUCT** | Polynomial UCB | AlphaGo, deep RL |
+| **RAVE** | Rapid Action Value | Multi-armed bandits |
+| **MCTS-SPS** | Single Player | Single-agent planning |
+
+---
+
+## AlphaGo Enhancements
+
+| Enhancement | Description |
+|-------------|-------------|
+| **Policy network** | Guides expansion (instead of uniform) |
+| **Value network** | Evaluates positions (instead of rollout) |
+| **TD learning** | Updates from game outcomes |
+| **Virtual loss** | Encourages exploration of new nodes |
+
+---
+
+## In RL
+
+| Application | How MCTS helps |
+|--------------|---------------|
+| **Model-based RL** | Planning with learned model |
+| **Game playing** | Decision making (Chess, Go) |
+| **Robotics** | Trajectory planning |
+| **LLM** | Tree-of-thought reasoning |
+
+---
+
+## Limitations
+
+- **Computationally expensive** — many simulations needed
+- **Domain knowledge helps** — rollout policy quality matters
+- **Memory intensive** — tree can grow large
+- **Stochastic domains** — requires careful handling

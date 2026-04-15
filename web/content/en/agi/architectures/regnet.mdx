@@ -1,0 +1,93 @@
+---
+title: RegNet
+description: 'Facebook AI's simple and efficient network design'
+---
+
+# RegNet
+
+RegNet (Radosavovic et al., 2020) discovers that **constant bottleneck ratio** and **declining width** across stages creates efficient networks.
+
+---
+
+## Design Space
+
+```
+Stage 1:  d=2, w=64, bottleneck=1
+Stage 2:  d=3, w=96, bottleneck=1
+Stage 3:  d=6, w=192, bottleneck=2
+Stage 4:  d=2, w=432, bottleneck=2
+```
+
+Key insight: Use **less parameters in early stages**, **more in later stages**.
+
+---
+
+## Components
+
+```python
+class RegNetBlock(nn.Module):
+    def __init__(self, in_channels, out_channels, stride=1, bottleneck=1):
+        super().__init__()
+        mid_channels = out_channels // bottleneck
+
+        # 3x3 depthwise or group conv
+        self.conv = nn.Conv2d(in_channels, mid_channels, 3, stride, 1, groups=bottleneck)
+        self.bn = nn.BatchNorm2d(mid_channels)
+        self.act = nn.ReLU()
+
+        # 1x1 projection
+        self.proj = nn.Conv2d(mid_channels, out_channels, 1)
+
+    def forward(self, x):
+        x = self.conv(x)
+        x = self.bn(x)
+        x = self.act(x)
+        return self.proj(x)
+```
+
+---
+
+## Design Principles
+
+| Principle | Description |
+|------------|-------------|
+| **Bottleneck ratio** | Keep at 1 (no expansion) — most efficient |
+| **Width decreasing** | Each stage narrower than previous |
+| **Depth per stage** | Higher depth in later stages |
+| **Group width** | Width per group is same across all blocks |
+
+---
+
+## Variants
+
+| Model | Top-1 | Params | FLOPs | GPU Training |
+|-------|-------|--------|-------|--------------|
+| **RegNetX-200M** | 73.9% | 3.2M | 200M | Fast |
+| **RegNetX-400M** | 76.0% | 6.4M | 400M | Fast |
+| **RegNetX-800M** | 77.0% | 9.2M | 800M | Fast |
+| **RegNetX-1.6G** | 78.0% | 17.3M | 1.6G | Medium |
+| **RegNetX-3.2G** | 78.5% | 36.5M | 3.2G | Medium |
+| **RegNetX-4G** | 78.9% | 22.1M | 4.0G | Medium |
+| **RegNetX-6.4G** | 79.4% | 39.6M | 6.4G | Slow |
+| **RegNetX-12G** | 80.0% | 77.0M | 12.0G | Slow |
+
+---
+
+## vs EfficientNet
+
+| Aspect | EfficientNet | RegNet |
+|--------|--------------|--------|
+| **Design** | NAS optimized | Manual |
+| **Scaling** | Compound | Width/depth only |
+| **Training** | Longer | Shorter |
+| **FLOPs** | Better Pareto | Similar |
+| **Implementation** | Complex | Simple |
+
+---
+
+## Key Takeaways
+
+- **Simple design principles** beat complex NAS in efficiency
+- **Constant bottleneck ratio** (no expansion) is key
+- **Width decline** across stages is natural and efficient
+- **Group convolutions** provide efficient parameter usage

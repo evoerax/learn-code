@@ -1,0 +1,108 @@
+---
+title: IQL
+description: '基于隐式 Q 学习的离线强化学习'
+---
+
+# IQL
+
+IQL (Kostrikov et al., 2022) 通过使用分位数回归在离线强化学习中获得高回报，无需显式的行为克隆。
+
+---
+
+## 离线强化学习的问题
+
+标准离线 RL 方法存在：
+- **分布偏移**: Q 函数外推到分布外的动作
+- **过度估计**: 分布偏移导致 Q 值爆炸
+
+IQL 通过学习 **隐式 Q 函数** 避免这个问题，不会外推到未见过的动作。
+
+---
+
+## 分位数回归
+
+IQL 使用分位数而非均值 — 加权平均隐式过滤低价值动作。
+
+```python
+def expectile_loss(diff, expectile=0.7):
+    """
+    expectile ∈ (0, 1)
+    - 更高的分位数 → 更规避风险（只有高回报重要）
+    - 分位数 → 1，逼近最大值
+    - 分位数 → 0，逼近最小值
+    """
+    weight = torch.abs(expectile - (diff < 0).float())
+    return weight * diff**2
+```
+
+---
+
+## 算法
+
+```python
+class IQL:
+    def __init__(self, policy, q1, q2, v, discount=0.99, beta=3.0):
+        self.policy = policy
+        self.q1, self.q2 = q1, q2
+        self.v = v
+        self.discount = discount
+        self.beta = beta  # 优势加权温度
+
+    def train(self, buffer):
+        batch = buffer.sample()
+
+        # 使用分位数回归更新 V
+        with torch.no_grad():
+            q1 = self.q1(batch.state, batch.action)
+            q2 = self.q2(batch.state, batch.action)
+            q = torch.min(q1, q2)
+            adv = q - self.v(batch.state)
+            # 指数优势加权
+            exp_adv = torch.exp(adv / self.beta)
+            exp_adv = torch.clamp(exp_adv, max=100)
+
+        # 通过分位数回归的价值更新
+        v_loss = expectile_loss(q - self.v(batch.state), expectile=0.7).mean()
+
+        # Q 函数更新（标准）
+        with torch.no_grad():
+            target_q = batch.reward + self.discount * self.v(batch.next_state)
+        q_loss = F.mse_loss(self.q1(batch.state, batch.action), target_q)
+
+        # 策略更新 — 仅在高优势动作上
+        policy_log_probs = self.policy.log_prob(batch.state, batch.action)
+        policy_loss = -(exp_adv * policy_log_probs).mean()
+```
+
+---
+
+## vs CQL
+
+| 方面 | CQL | IQL |
+|------|-----|-----|
+| **方法** | 保守 Q 学习 | 分位数回归 |
+| **策略提取** | CQL 中取最大 Q | 优势加权提取 |
+| **隐式正则化** | 显式 KL 约束 | 通过分位数隐式 |
+| **实现** | 更复杂 | 更简单 |
+| **最终策略** | 可能过于保守 | 更好的效用 |
+
+---
+
+## 性能
+
+IQL 在 DDPG+experty 任务上接近在线 RL 性能：
+
+| 环境 | BC | CQL | IQL |
+|------|-----|-----|-----|
+| **HalfCheetah** | 36.2 | 38.2 | 47.4 |
+| **Hopper** | 58.0 | 57.5 | 60.8 |
+| **Walker2D** | 26.4 | 26.7 | 39.9 |
+| **Ant** | 46.7 | 46.9 | 49.0 |
+
+---
+
+## 核心洞察
+
+> IQL 通过仅从高优势经验学习，隐式地提取出比显式保守方法更好的策略。
+
+分位数回归自然地降低低价值动作的权重，无需显式正则化。

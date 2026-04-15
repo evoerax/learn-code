@@ -1,0 +1,147 @@
+---
+title: LoRA
+description: '低秩适应用于高效微调'
+---
+
+# LoRA
+
+LoRA (Hu et al., 2021) 冻结预训练权重，添加小的可训练低秩分解矩阵。
+
+---
+
+## 核心思想
+
+```
+全量微调:     θ_new = θ_pretrained + Δθ  (所有参数)
+
+LoRA:         Δθ = BA 其中 B∈R^{d×r}, A∈R^{r×k}, rank r << min(d,k)
+              只训练 A 和 B，不训练 θ_pretrained
+```
+
+---
+
+## 实现
+
+```python
+class LoRALinear(nn.Module):
+    def __init__(self, in_features, out_features, rank=4, alpha=1.0):
+        super().__init__()
+        self.rank = rank
+        self.alpha = alpha
+        self.scaling = alpha / rank
+
+        # 冻结的预训练权重
+        self.weight = nn.Parameter(
+            torch.randn(out_features, in_features),
+            requires_grad=False
+        )
+
+        # 可训练的低秩矩阵
+        self.lora_A = nn.Parameter(torch.randn(rank, in_features))
+        self.lora_B = nn.Parameter(torch.zeros(out_features, rank))
+
+        nn.init.normal_(self.lora_A, std=1.0 / self.rank)
+
+    def forward(self, x):
+        # 原始前向传播
+        base_output = F.linear(x, self.weight, bias=None)
+
+        # LoRA 更新
+        lora_update = (self.lora_B @ self.lora_A) * self.scaling
+
+        return base_output + F.linear(x, lora_update)
+```
+
+---
+
+## 带 LoRA 的完整模型
+
+```python
+def apply_lora(model, rank=4, alpha=1.0, target_modules=['q_proj', 'v_proj']):
+    """将 LoRA 应用到指定的线性层"""
+    for name, module in model.named_modules():
+        if any(target in name for target in target_modules):
+            # 替换为 LoRA 版本
+            parent = model.get_submodule('.'.join(name.split('.')[:-1]))
+            layer_name = name.split('.')[-1]
+
+            in_features = module.in_features
+            out_features = module.out_features
+
+            lora_layer = LoRALinear(in_features, out_features, rank, alpha)
+            lora_layer.weight = module.weight
+            setattr(parent, layer_name, lora_layer)
+
+    return model
+```
+
+---
+
+## 训练
+
+```python
+def lora_train(model, train_data, lora_params):
+    # 只有 LoRA 参数可训练
+    trainable_params = [p for p in model.parameters() if p.requires_grad]
+    optimizer = torch.optim.AdamW(trainable_params, lr=1e-4)
+
+    for batch in train_data:
+        outputs = model(**batch)
+        loss = outputs.loss
+
+        loss.backward()
+        optimizer.step()
+        optimizer.zero_grad()
+
+# 训练后合并权重 (用于推理)
+def merge_lora_weights(model):
+    """合并 LoRA 权重到基础权重以加快推理"""
+    for name, module in model.named_modules():
+        if isinstance(module, LoRALinear):
+            # W = W + BA * scaling
+            delta_w = module.lora_B @ module.lora_A * module.scaling
+            module.weight.data += delta_w
+            module.requires_grad_(False)
+```
+
+---
+
+## QLoRA
+
+```python
+class QLoRALinear(nn.Module):
+    def __init__(self, in_features, out_features, rank=4, alpha=1.0):
+        super().__init__()
+        # 量化基础权重 (4-bit)
+        self.weight = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_compute_dtype=torch.float16
+        )
+
+        # 顶部的 LoRA
+        self.lora_A = nn.Parameter(torch.randn(rank, in_features))
+        self.lora_B = nn.Parameter(torch.zeros(out_features, rank))
+```
+
+---
+
+## 秩的选择
+
+| 秩 | 参数 | 性能 | 场景 |
+|------|--------|------|------|
+| **2** | 非常少 | 较低 | 内存受限 |
+| **4** | 少 | 良好 | 默认选择 |
+| **8** | 中等 | 更好 | 重要任务 |
+| **16** | 更多 | 最佳 | 高风险任务 |
+
+---
+
+## 关键优势
+
+| 优势 | 描述 |
+|------|------|
+| **内存高效** | 只需存储/备份 LoRA 参数 (模型的 0.1-1%) |
+| **快速训练** | 减少计算，无需完整反向传播 |
+| **任务切换** | 即时切换 LoRA 权重 |
+| **可组合** | 多个 LoRA 用于不同任务 |
+| **无推理延迟** | 可合并权重用于部署 |

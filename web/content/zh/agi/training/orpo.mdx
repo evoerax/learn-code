@@ -1,0 +1,138 @@
+---
+title: ORPO
+description: '胜率比偏好优化'
+---
+
+# ORPO
+
+ORPO (Hong et al., 2024) 在单个损失函数中结合 SFT 和偏好对齐，无需参考模型。
+
+---
+
+## 核心思想
+
+```python
+# 之前的方法 (DPO, RLHF): 两阶段或需要参考
+# ORPO: 单损失函数，无需参考
+
+# ORPO Loss = SFT 损失 + 胜率比惩罚
+# L = L_SFT + λ * L_OR
+```
+
+---
+
+## 胜率比 (Odds Ratio)
+
+```python
+def compute_odds(log_prob):
+    """Odds = P / (1 - P)"""
+    prob = torch.exp(log_prob)
+    return prob / (1 - prob + 1e-8)
+
+def odds_ratio_loss(chosen_logps, rejected_logps, lambda_=0.5):
+    """
+    OR 惩罚鼓励拒绝低概率响应
+    同时 SFT 损失鼓励生成好的响应
+    """
+    # 对数胜率比
+    chosen_odds = compute_odds(chosen_logps.sum(-1))
+    rejected_odds = compute_odds(rejected_logps.sum(-1))
+
+    # 胜率比惩罚
+    odds_ratio = (chosen_odds / (rejected_odds + 1e-8)).log()
+
+    return -odds_ratio.mean()
+```
+
+---
+
+## 完整 ORPO 损失
+
+```python
+def orpo_loss(model, chosen_ids, rejected_ids, lambda_=0.5):
+    """
+    结合 SFT 和偏好对齐的单一统一损失
+    """
+    # 在 chosen 响应上的 SFT 损失
+    chosen_logits = model(chosen_ids).logits
+    sft_loss = F.cross_entropy(
+        chosen_logits[:, :-1].reshape(-1, chosen_logits.size(-1)),
+        chosen_ids[:, 1:].reshape(-1)
+    )
+
+    # 胜率比惩罚
+    chosen_logps = model.get_log_probs(chosen_ids)
+    rejected_logps = model.get_log_probs(rejected_ids)
+    or_loss = odds_ratio_loss(chosen_logps, rejected_logps)
+
+    # 组合损失
+    return sft_loss + lambda_ * or_loss
+```
+
+---
+
+## vs 其他方法
+
+| 方面 | SFT → DPO | DPO | ORPO |
+|------|-----------|-----|------|
+| **阶段** | 2 | 1 | 1 |
+| **参考** | 需要 | 需要 | 不需要 |
+| **损失** | CE + DPO | 仅 DPO | SFT + OR |
+| **训练时间** | 最长 | 中等 | 最短 |
+| **简单性** | 复杂 | 中等 | 简单 |
+
+---
+
+## ORPO 为什么有效
+
+```python
+# 胜率比直接衡量偏好:
+# odds_ratio > 1: chosen 比 rejected 更可能
+# odds_ratio < 1: rejected 更可能
+
+# 通过惩罚低胜率比，我们:
+# 1. 直接增加 P(chosen) 相对于 P(rejected)
+# 2. 无需参考模型做 KL
+```
+
+---
+
+## 实现
+
+```python
+class ORPO:
+    def __init__(self, model, lambda_=0.5):
+        self.model = model
+        self.lambda_ = lambda_
+
+    def train_step(self, batch):
+        chosen_ids = batch['chosen_ids']
+        rejected_ids = batch['rejected_ids']
+
+        # 计算 ORPO 损失
+        loss = orpo_loss(
+            self.model,
+            chosen_ids,
+            rejected_ids,
+            self.lambda_
+        )
+
+        loss.backward()
+        self.optimizer.step()
+        self.optimizer.zero_grad()
+
+        return {
+            'total_loss': loss.item(),
+            'sft_loss': sft_loss.item(),
+            'or_loss': or_loss.item()
+        }
+```
+
+---
+
+## 关键优势
+
+- **单一损失** — 无需在 SFT 和对齐之间切换
+- **无需参考模型** — 内存高效
+- **优于顺序 SFT → DPO** — 避免模式崩溃
+- **简单实现** — 直接的梯度计算

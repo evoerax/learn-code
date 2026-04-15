@@ -1,0 +1,114 @@
+---
+title: Optimization
+description: 'Gradient descent and its variants'
+---
+
+# Optimization
+
+Optimization is central to machine learning — finding parameters that minimize (or maximize) an objective.
+
+---
+
+## Gradient Descent
+
+```python
+def gradient_descent(f, x, lr=0.01, iters=1000):
+    """Basic gradient descent"""
+    for _ in range(iters):
+        grad = torch.autograd.grad(f(x), x)[0]
+        x = x - lr * grad
+    return x
+```
+
+---
+
+## Key Algorithms
+
+| Algorithm | Update Rule | Key Feature |
+|-----------|-------------|-------------|
+| **GD** | x -= lr * ∇f | Vanilla |
+| **SGD** | x -= lr * ∇f(batch) | Stochastic |
+| **Momentum** | v = βv + (1-β)∇f; x -= lr*v | Accelerates |
+| **AdaGrad** | x -= lr * ∇f / √(ε + Σg²) | Per-param lr |
+| **RMSProp** | x -= lr * ∇f / √(ε + E[g²]) | Decaying sum |
+| **Adam** | m = β₁m + (1-β₁)∇f; v = β₂v + (1-β₂)(∇f)² | Adaptive + momentum |
+
+---
+
+## Adam Optimizer
+
+```python
+class Adam:
+    def __init__(self, lr=1e-3, beta1=0.9, beta2=0.999, eps=1e-8):
+        self.lr = lr
+        self.beta1 = beta1
+        self.beta2 = beta2
+        self.eps = eps
+        self.m = 0  # First moment
+        self.v = 0  # Second moment
+        self.t = 0  # Time step
+
+    def step(self, grad):
+        self.t += 1
+        self.m = self.beta1 * self.m + (1 - self.beta1) * grad
+        self.v = self.beta2 * self.v + (1 - self.beta2) * (grad ** 2)
+
+        # Bias correction
+        m_hat = self.m / (1 - self.beta1 ** self.t)
+        v_hat = self.v / (1 - self.beta2 ** self.t)
+
+        return self.lr * m_hat / (torch.sqrt(v_hat) + self.eps)
+```
+
+---
+
+## Learning Rate Schedules
+
+```python
+# Step decay
+def step_decay(epoch):
+    return base_lr * (0.1 ** (epoch // 30))
+
+# Cosine annealing
+def cosine_annealing(epoch, T_max=100):
+    return base_lr * (1 + torch.cos(torch.pi * epoch / T_max)) / 2
+
+# Warmup + decay
+def warmup_cosine(epoch, warmup=5, T_max=100):
+    if epoch < warmup:
+        return base_lr * epoch / warmup
+    return base_lr * (1 + torch.cos(torch.pi * (epoch - warmup) / (T_max - warmup))) / 2
+```
+
+---
+
+## Practical Tips
+
+| Problem | Solution |
+|---------|----------|
+| **Loss not decreasing** | Check gradient flow, increase LR |
+| **Loss NaN** | Gradient clipping, reduce LR |
+| **Oscillations** | Add momentum, use larger batch |
+| **Poor generalization** | Regularization, early stopping |
+| **Saddle points** | Adam, proper initialization |
+
+---
+
+## Loss Landscapes
+
+```
+        Global Minimum
+              ↓
+         \    |    /
+          \   |   /
+           \  |  /
+            \ | /
+    Local    \|/   Local
+    Minima    X    Minima
+            / | \
+           /  |  \
+```
+
+- **GD struggles at**: plateaus, saddle points
+- **Momentum helps**: escape local minima
+- **Adam**: best of both worlds usually

@@ -1,0 +1,118 @@
+---
+title: Statistics
+description: 'Probability distributions and statistical tests'
+---
+
+# Statistics
+
+Essential statistical concepts for machine learning and RL.
+
+---
+
+## Probability Distributions
+
+```python
+import torch
+from torch.distributions import *
+
+# Gaussian (Normal)
+N = Normal(loc=0.0, scale=1.0)
+samples = N.sample((100,))
+
+# Bernoulli
+B = Bernoulli(probs=0.5)
+samples = B.sample((100,))
+
+# Categorical
+C = Categorical(probs=torch.tensor([0.1, 0.2, 0.3, 0.4]))
+samples = C.sample((100,))
+
+# Exponential
+E = Exponential(rate=1.0)
+
+# Beta
+Bt = Beta(concentration1=2.0, concentration2=5.0)
+```
+
+---
+
+## Key Distributions
+
+| Distribution | Use Case | Parameters |
+|-------------|----------|------------|
+| **Gaussian** | Regression, noise | μ, σ² |
+| **Bernoulli** | Binary outcomes | p |
+| **Categorical** | Multi-class | p₁,...,pₖ |
+| **Poisson** | Count data | λ |
+| **Exponential** | Time between events | rate |
+| **Beta** | Probabilities | α, β |
+
+---
+
+## Statistical Tests
+
+```python
+# T-test for means
+from scipy import stats
+
+# Two-sample t-test
+t_stat, p_value = stats.ttest_ind(group1, group2)
+
+# Paired t-test
+t_stat, p_value = stats.ttest_rel(before, after)
+
+# Chi-square test
+chi2, p_value = stats.chisquare(observed, expected)
+
+# KS test for distributions
+ks_stat, p_value = stats.kstest(samples, 'norm')
+```
+
+---
+
+## Confidence Intervals
+
+```python
+def confidence_interval(data, confidence=0.95):
+    n = len(data)
+    mean = np.mean(data)
+    se = stats.sem(data)  # Standard error
+    h = se * stats.t.ppf((1 + confidence) / 2, n - 1)
+    return mean - h, mean + h
+
+# For 95% CI: mean ± 1.96 * SE (for large n)
+```
+
+---
+
+## Bayesian Statistics
+
+```python
+# Prior, Likelihood, Posterior
+# Posterior ∝ Likelihood × Prior
+
+# Bayesian inference with PyMC
+import pymc as pm
+
+with pm.Model():
+    # Prior
+    theta = pm.Beta('theta', alpha=1, beta=1)
+
+    # Likelihood
+    obs = pm.Bernoulli('obs', p=theta, observed=data)
+
+    # Posterior
+    trace = pm.sample(1000)
+```
+
+---
+
+## Common RL Statistics
+
+| Metric | Formula | Use |
+|--------|---------|-----|
+| **Mean return** | E[∑ r_t] | Performance |
+| **Variance of return** | Var[∑ r_t] | Stability |
+| **Confidence interval** | μ ± 1.96σ/√n | Significance |
+| **Effect size** | (μ₁ - μ₂)/σ | Practical significance |
+| **Sample efficiency** | Episodes to threshold | Algorithm comparison |

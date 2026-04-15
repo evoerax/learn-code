@@ -1,0 +1,145 @@
+---
+title: Cross Entropy Method
+description: 'CEM for optimization and RL'
+---
+
+# Cross Entropy Method
+
+CEM (Kroese et al., 2000) is a population-based optimization method adapted for RL and planning.
+
+---
+
+## Basic Algorithm
+
+```python
+import numpy as np
+
+def cross_entropy_method(f, dim, n_samples=100, n_elite=10, n_iters=50):
+    """
+    CEM for optimization:
+    1. Sample candidate solutions
+    2. Keep elite (best) solutions
+    3. Fit distribution to elites
+    4. Repeat
+    """
+    # Initial distribution
+    mean = np.zeros(dim)
+    std = np.ones(dim)
+
+    for _ in range(n_iters):
+        # Sample candidates
+        samples = np.random.normal(mean, std, size=(n_samples, dim))
+
+        # Evaluate
+        scores = [f(x) for x in samples]
+
+        # Keep elite solutions
+        elite_idx = np.argsort(scores)[-n_elite:]
+        elite_samples = samples[elite_idx]
+
+        # Update distribution (MLE for Gaussian)
+        mean = elite_samples.mean(axis=0)
+        std = elite_samples.std(axis=0)
+
+    return mean, scores
+```
+
+---
+
+## CEM for RL Planning
+
+```python
+def cem_planning(env, policy, state, horizon=10, n_samples=64, n_elite=10):
+    """
+    Use CEM to find best action sequence
+    """
+    action_dim = env.action_space.shape[0]
+
+    mean = np.zeros((horizon, action_dim))
+    std = np.ones((horizon, action_dim))
+
+    for _ in range(10):  # CEM iterations
+        # Sample action sequences
+        action_seqs = np.random.normal(
+            mean, std, size=(n_samples, horizon, action_dim)
+        )
+
+        # Evaluate each sequence
+        returns = []
+        for seq in action_seqs:
+            total_return = 0
+            s = state
+            for t, a in enumerate(seq):
+                s, r, done, _ = env.step(a)
+                total_return += r
+                if done:
+                    break
+            returns.append(total_return)
+
+        # Keep elite sequences
+        elite_idx = np.argsort(returns)[-n_elite:]
+        elite_seqs = action_seqs[elite_idx]
+
+        # Update distribution
+        mean = elite_seqs.mean(axis=0)
+        std = elite_seqs.std(axis=0)
+
+    # Return first action of best sequence
+    return mean[0]
+```
+
+---
+
+## CMA-ES (Covariance Matrix Adaptation)
+
+```python
+class CMAES:
+    def __init__(self, dim, sigma=1.0):
+        self.mean = np.zeros(dim)
+        self.sigma = sigma
+        self.C = np.eye(dim)  # Covariance matrix
+        self.optimizer = CMAESOptimizer(dim)
+
+    def ask(self):
+        """Sample new solutions"""
+        return np.random.multivariate_normal(self.mean, self.sigma**2 * self.C)
+
+    def tell(self, solutions, scores):
+        """Update distribution based on elite solutions"""
+        n_elite = len(solutions) // 4
+        elite_idx = np.argsort(scores)[-n_elite:]
+        elite = solutions[elite_idx]
+
+        # Update mean
+        self.mean = elite.mean(axis=0)
+
+        # Update covariance
+        diff = elite - self.mean
+        self.C = (1 - 1/self.dim) * self.C + \
+                 (1/self.dim) * diff.T @ diff
+
+        # Adapt step size
+        self.sigma *= 0.9
+```
+
+---
+
+## CEM vs Other Methods
+
+| Method | Samples | Adaptivity | Speed |
+|--------|---------|------------|-------|
+| **Random search** | Low | None | Fast |
+| **CEM** | Medium | Mean/Std | Medium |
+| **CMA-ES** | Medium | Full covariance | Slower |
+| **Evolution** | High | Population | Variable |
+
+---
+
+## In RL Context
+
+| Application | How CEM is used |
+|-------------|-----------------|
+| **Policy improvement** | Optimize action distribution |
+| **Model predictive control** | Plan future actions |
+| **Hyperparameter tuning** | Optimize meta-parameters |
+| **Neural architecture search** | Optimize network structure |

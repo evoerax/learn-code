@@ -1,0 +1,122 @@
+---
+title: HER
+description: '后见之明经验回放用于稀疏奖励'
+---
+
+# HER
+
+HER (Andrychowicz et al., 2017) 将失败的经验当作成功经验回放，使稀疏奖励下的学习成为可能。
+
+---
+
+## 问题
+
+稀疏奖励使探索变得极其困难：
+- Agent 在达成目标前一直收到 reward=0
+- 99% 的交互没有学习信号
+- 随机探索很少能偶然成功
+
+---
+
+## 核心洞察
+
+> 每个episode都包含有用的学习，无论成功与否。
+
+如果你试图到达目标 A 但最终到了目标 B，就把目标 B 当作该轨迹的"intended goal"。
+
+---
+
+## 算法
+
+```python
+class HindsightReplayBuffer:
+    def __init__(self, replay_buffer, strategy='future', n_jobs=4):
+        self.buffer = replay_buffer
+        self.strategy = strategy  # 'future', 'episode', 'random'
+
+    def sample(self, batch_size):
+        transitions = self.buffer.sample(batch_size)
+
+        # 用已实现的目标替换部分目标
+        new_goals = []
+        for t in transitions:
+            if random.random() < self.fraction:  # 例如 0.8
+                if self.strategy == 'future':
+                    # 使用同一 episode 中随机选取的后续状态
+                    future_t = random.choice(self.get_future_states(t))
+                    new_goals.append(future_t)
+                elif self.strategy == 'episode':
+                    new_goals.append(random.choice(self.get_episode_states(t)))
+                else:
+                    new_goals.append(random.choice(self.buffer.all_states))
+            else:
+                new_goals.append(t.goal)
+
+        # 用新目标重新计算奖励
+        for t, new_goal in zip(transitions, new_goals):
+            t.goal = new_goal
+            t.reward = self.env.compute_reward(t.achieved_goal, new_goal, t.info)
+
+        return transitions
+```
+
+---
+
+## 目标策略
+
+| 策略 | 描述 | 优点 | 缺点 |
+|------|------|------|------|
+| **Future** | 同一 episode 中当前步骤之后的随机状态 | 简单有效 | 需要存储 episode |
+| **Episode** | 同一 episode 中的随机状态 | 适用于短 episode | 多样性较低 |
+| **Random** | 回放缓冲区中的随机状态 | 最多样 | 可能与当前轨迹无关 |
+
+---
+
+## 与 DDPG 结合使用
+
+```python
+class DDPGWithHER:
+    def __init__(self, env):
+        self.buffer = HindsightReplayBuffer(
+            ReplayBuffer(size=100000),
+            strategy='future',
+            n_jobs=8
+        )
+        self.agent = DDPG(env)
+
+    def train(self):
+        for episode in range(num_episodes):
+            # 用二元奖励收集 episode
+            episode_data = self.env.execute(self.agent.policy)
+
+            # 添加到 HER 缓冲区 (采样时处理)
+            self.buffer.add(episode_data)
+
+            # 用替换的目标采样
+            batch = self.buffer.sample(batch_size)
+
+            # 标准 DDPG 更新
+            self.agent.update(batch)
+```
+
+---
+
+## 结果
+
+HER 使标准 RL 无法学习的任务变为可能：
+
+| 环境 | 标准 RL | DDPG+HER |
+|------|---------|----------|
+| **FetchReach** | 失败 | ✓ |
+| **FetchPush** | 失败 | ✓ |
+| **FetchSlide** | 失败 | ✓ |
+| **ShadowHand** | 失败 | ✓ |
+
+---
+
+## 核心要点
+
+- **稀疏奖励** 对 HER 来说不再是致命问题
+- **每次失败** 都提供学习机会
+- **目标重标记** 是核心洞察
+- 特别适用于**多目标**任务

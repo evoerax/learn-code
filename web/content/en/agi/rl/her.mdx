@@ -1,0 +1,122 @@
+---
+title: HER
+description: 'Hindsight Experience Replay for sparse rewards'
+---
+
+# HER
+
+HER (Andrychowicz et al., 2017) replays failed episodes as if they were successful, enabling learning from sparse rewards.
+
+---
+
+## The Problem
+
+Sparse rewards make exploration extremely difficult:
+- Agent receives reward=0 until achieving goal
+- No learning signal for 99% of interactions
+- Random exploration rarely stumbles onto success
+
+---
+
+## Key Insight
+
+> Every episode contains useful learning, regardless of success.
+
+If you tried to reach goal A but ended up at goal B, treat goal B as the "intended goal" for that trajectory.
+
+---
+
+## Algorithm
+
+```python
+class HindsightReplayBuffer:
+    def __init__(self, replay_buffer, strategy='future', n_jobs=4):
+        self.buffer = replay_buffer
+        self.strategy = strategy  # 'future', 'episode', 'random'
+
+    def sample(self, batch_size):
+        transitions = self.buffer.sample(batch_size)
+
+        # Replace some goals with achieved goals
+        new_goals = []
+        for t in transitions:
+            if random.random() < self.fraction:  # e.g., 0.8
+                if self.strategy == 'future':
+                    # Use a random state from the same episode
+                    future_t = random.choice(self.get_future_states(t))
+                    new_goals.append(future_t)
+                elif self.strategy == 'episode':
+                    new_goals.append(random.choice(self.get_episode_states(t)))
+                else:
+                    new_goals.append(random.choice(self.buffer.all_states))
+            else:
+                new_goals.append(t.goal)
+
+        # Recompute rewards with new goals
+        for t, new_goal in zip(transitions, new_goals):
+            t.goal = new_goal
+            t.reward = self.env.compute_reward(t.achieved_goal, new_goal, t.info)
+
+        return transitions
+```
+
+---
+
+## Goal Strategies
+
+| Strategy | Description | Pros | Cons |
+|----------|-------------|------|------|
+| **Future** | Random state from same episode, after current step | Simple, effective | Requires episode storage |
+| **Episode** | Random state from same episode | Works with short episodes | Less diverse |
+| **Random** | Random state from replay buffer | Most diverse | May not relate to current trajectory |
+
+---
+
+## Use with DDPG
+
+```python
+class DDPGWithHER:
+    def __init__(self, env):
+        self.buffer = HindsightReplayBuffer(
+            ReplayBuffer(size=100000),
+            strategy='future',
+            n_jobs=8
+        )
+        self.agent = DDPG(env)
+
+    def train(self):
+        for episode in range(num_episodes):
+            # Collect episode with binary rewards
+            episode_data = self.env.execute(self.agent.policy)
+
+            # Add to HER buffer (will be processed on sample)
+            self.buffer.add(episode_data)
+
+            # Sample with replaced goals
+            batch = self.buffer.sample(batch_size)
+
+            # Standard DDPG update
+            self.agent.update(batch)
+```
+
+---
+
+## Results
+
+HER enables learning where standard RL fails:
+
+| Environment | Standard RL | DDPG+HER |
+|-------------|-------------|-----------|
+| **FetchReach** | Fails | ✓ |
+| **FetchPush** | Fails | ✓ |
+| **FetchSlide** | Fails | ✓ |
+| **ShadowHand** | Fails | ✓ |
+
+---
+
+## Key Takeaways
+
+- **Sparse rewards** are no longer fatal with HER
+- **Every failure** provides a learning opportunity
+- **Goal relabeling** is the core insight
+- Works especially well with **multi-goal** tasks

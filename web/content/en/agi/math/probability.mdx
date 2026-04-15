@@ -1,0 +1,113 @@
+---
+title: Probability
+description: 'Probability theory fundamentals'
+---
+
+# Probability
+
+Essential probability concepts for machine learning and RL.
+
+---
+
+## Axioms
+
+```
+1. P(A) ≥ 0 for any event A
+2. P(Ω) = 1 (sample space probability is 1)
+3. If A₁, A₂, ... are disjoint: P(∪Aᵢ) = ΣP(Aᵢ)
+```
+
+---
+
+## Conditional Probability
+
+```python
+# P(A|B) = P(A ∩ B) / P(B)
+def conditional_prob(joint_ab, p_b):
+    return joint_ab / p_b
+
+# Bayes' theorem
+# P(A|B) = P(B|A) * P(A) / P(B)
+def bayes theorem(p_b_given_a, p_a, p_b):
+    return p_b_given_a * p_a / p_b
+```
+
+---
+
+## Key Formulas
+
+| Formula | Expression |
+|----------|------------|
+| **Chain rule** | P(A∩B) = P(A\|B)P(B) |
+| **Total probability** | P(A) = Σᵢ P(A\|Bᵢ)P(Bᵢ) |
+| **Bayes** | P(B\|A) = P(A\|B)P(B) / P(A) |
+| **Independence** | P(A∩B) = P(A)P(B) |
+
+---
+
+## Random Variables
+
+```python
+# Expected value
+E[X] = Σ x * P(X=x)  # Discrete
+E[X] = ∫ x * f(x) dx  # Continuous
+
+# Variance
+Var(X) = E[(X - E[X])²] = E[X²] - E[X]²
+
+# Standard deviation
+std(X) = √Var(X)
+
+# Covariance
+Cov(X,Y) = E[(X - E[X])(Y - E[Y])]
+
+# Correlation
+Corr(X,Y) = Cov(X,Y) / (std(X) * std(Y))
+```
+
+---
+
+## Common Distributions
+
+```python
+# Binomial: Number of successes in n trials
+from scipy.stats import binom
+P(X=k) = C(n,k) * p^k * (1-p)^(n-k)
+
+# Poisson: Count of events in fixed interval
+from scipy.stats import poisson
+P(X=k) = λ^k * e^(-λ) / k!
+
+# Gaussian (Normal)
+from scipy.stats import norm
+f(x) = (1/(σ√(2π))) * e^(-(x-μ)²/(2σ²))
+```
+
+---
+
+## In RL Context
+
+| Concept | RL Application |
+|---------|---------------|
+| **E[X]** | Expected return |
+| **Var[X]** | Risk of return |
+| **P(s'\|s,a)** | Transition dynamics |
+| **P(r\|s,a)** | Reward distribution |
+| **E[Q]** | Q-value estimate |
+| **P(π(a\|s))** | Policy distribution |
+
+---
+
+## Monte Carlo Methods
+
+```python
+# Estimate expected value via sampling
+def monte_carlo_e_x(f, n_samples=10000):
+    samples = [f() for _ in range(n_samples)]
+    return sum(samples) / n_samples
+
+# Variance estimation
+def estimate_variance(samples):
+    mean = sum(samples) / len(samples)
+    return sum((x - mean)**2 for x in samples) / (len(samples) - 1)
+```

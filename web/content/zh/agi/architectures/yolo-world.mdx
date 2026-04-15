@@ -1,0 +1,155 @@
+---
+title: YOLO-World
+description: '实时开放词汇目标检测'
+---
+
+# YOLO-World
+
+YOLO-World (腾讯 AI Lab, 2024) 将 YOLO 从 **固定类别检测** 改造成 **文本提示驱动的开放词汇检测**。
+
+**核心公式:**
+```
+YOLO-World = YOLO (找在哪里) + 文本-视觉对齐 (叫什么)
+```
+
+---
+
+## 解决的问题
+
+传统 YOLO 只能检测训练时写死的类别：人、车、猫。
+
+但你经常想检测：
+- "蓝色水杯"
+- "施工安全帽"
+- "白色小狗"
+- "iPhone"
+- "二维码"
+
+传统方式加新类别需要重新标注、重新训练。
+
+YOLO-World 在保持 YOLO 实时速度的同时，获得了 **CLIP 般的开放词汇能力**。
+
+---
+
+## 核心思路
+
+把两种东西拼起来：
+
+1. **YOLO 检测框架** — 负责快速提取图像特征、输出边界框、保持实时检测能力
+
+2. **文本编码能力** — 把文字类别变成向量，让图像区域特征和文字特征做匹配
+
+**本质是学习：图像区域特征 ↔ 文本语义特征 对齐**
+
+---
+
+## 流程图
+
+```
+图像 → YOLO Backbone → 视觉特征
+                                ↓
+文本提示 → CLIP 文本编码器 → 文本特征
+                                ↓
+                    视觉-语言对齐 → 检测输出
+```
+
+---
+
+## 分类如何工作
+
+对于每个候选区域特征 `v` 和文本原型 `t`：
+
+```
+score = similarity(v, t)  # 余弦相似度或点积
+```
+
+与得分最高的文本类别匹配。分类头不再是固定参数矩阵，而是 **视觉特征去匹配文本原型**。
+
+```python
+# 推理
+prompts = ["人", "笔记本电脑", "咖啡杯"]
+boxes, scores, labels = model.forward(image, text_prompts=prompts)
+```
+
+---
+
+## 训练方式
+
+混合两类数据：
+
+| 数据类型 | 作用 |
+|---------|------|
+| COCO/VOC (框 + 类别) | 框回归、基础检测能力 |
+| 图像区域 + 文本数据 | 学习视觉-文本对齐 |
+
+```python
+def yolo_world_loss(image_features, text_features, boxes):
+    loss_det = yolo_loss(pred_boxes, gt_boxes)       # 检测损失
+    loss_itm = contrastive_loss(image_features, text_features)  # 对齐损失
+    return loss_det + loss_itm
+```
+
+---
+
+## vs 传统检测器
+
+| 方面 | YOLO | YOLO-World | Grounding DINO |
+|------|------|------------|---------------|
+| **类别** | 固定 | 开放词汇 | 开放词汇 |
+| **速度** | 280 FPS | 250+ FPS | 几 FPS |
+| **架构** | CNN | CNN + CLIP | Transformer |
+| **提示** | 无 | 文本短语 | 文本短语 |
+
+---
+
+## 性能
+
+| 模型 | mAP@50 | FPS |
+|------|--------|-----|
+| YOLOv8 | 80.7 | 280 |
+| YOLO-World-S | 78.2 | 450+ |
+| YOLO-World-M | 81.1 | 350+ |
+| YOLO-World-L | 82.8 | 250+ |
+
+---
+
+## Prompt 缓存加速
+
+文本特征预编码并缓存，推理时不走复杂 cross-attention：
+
+```python
+# 离线：预编码文本原型
+text_features = text_encoder(["安全帽", "背心", "叉车"])
+
+# 在线：直接匹配
+for region in image_regions:
+    scores = dot(region_features, text_features)
+```
+
+---
+
+## 局限性
+
+- **短提示效果更好**: "人" > "一个半遮挡的红色陶瓷杯子"
+- **语义相近类别易混**: 杯子/马克杯, 公交车/卡车, 沙发/椅子
+- **细粒度未见类别不准**: 能泛化但不是全知全能
+- **Prompt 敏感**: "狗" vs "棕色的狗" vs "小狗" 结果不同
+
+---
+
+## 部署
+
+```python
+from yoloworld import YOLOWorldDetector
+
+detector = YOLOWorldDetector("yolo-world-l.pt")
+results = detector.detect(
+    image,
+    prompts=["人", "安全帽", "背心"],
+    confidence=0.3
+)
+```
+
+**适用场景:** 机器人视觉、工业巡检、安防监控、自动化脚本 — 任何想加类别但不想重训模型的场景。
+
+今天检测 `person, phone, laptop`，明天改成 `helmet, vest, forklift`，直接换文本提示就行。

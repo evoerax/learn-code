@@ -1,0 +1,129 @@
+---
+title: TD3
+description: 'Twin Delayed DDPG for continuous control'
+---
+
+# TD3
+
+TD3 (Twin Delayed DDPG, Fujimoto et al., 2018) addresses DDPG's overestimation problem with twin Q-networks and delayed policy updates.
+
+---
+
+## The Overestimation Problem
+
+DDPG suffers from:
+- **Overestimated Q-values**: Due to Bellman equation with max
+- **Error accumulation**: Leads to suboptimal policies
+
+```
+DDPG:  Q(s,a) = r + γ * max_a' Q_target(s', a')
+                              ↑
+                    This max overestimates!
+```
+
+---
+
+## Key Improvements
+
+| Technique | Purpose |
+|-----------|---------|
+| **Twin Q-networks** | Take minimum to reduce overestimation |
+| **Delayed policy update** | Update policy less frequently than Q |
+| **Target policy smoothing** | Add noise to target for regularization |
+
+---
+
+## Algorithm
+
+```python
+class TD3:
+    def __init__(self, state_dim, action_dim):
+        self.q1 = QNetwork(state_dim, action_dim)
+        self.q2 = QNetwork(state_dim, action_dim)
+        self.pi = PolicyNetwork(state_dim, action_dim)
+        self.pi_target = copy.deepcopy(self.pi)
+        self.q1_target = copy.deepcopy(self.q1)
+        self.q2_target = copy.deepcopy(self.q2)
+
+    def train(self, batch):
+        # Twin Q-networks - take minimum
+        with torch.no_grad():
+            noise = torch.randn_like(batch.action) * 0.2
+            noise = torch.clamp(noise, -0.5, 0.5)
+            next_action = self.pi_target(batch.next_state) + noise
+            next_action = torch.clamp(next_action, -1, 1)
+
+            target_q1 = self.q1_target(batch.next_state, next_action)
+            target_q2 = self.q2_target(batch.next_state, next_action)
+            target_q = torch.min(target_q1, target_q2)
+            target = batch.reward + self.gamma * target_q
+
+        # Q-function update
+        q1_loss = F.mse_loss(self.q1(batch.state, batch.action), target)
+        q2_loss = F.mse_loss(self.q2(batch.state, batch.action), target)
+
+        # Delayed policy update
+        if self.train_step % self.delay == 0:
+            pi_loss = -self.q1(batch.state, self.pi(batch.state)).mean()
+
+            self.pi_optimizer.step()
+            self.pi_target.load_state_dict(self.pi.state_dict())
+
+        self.q1_optimizer.step()
+        self.q2_optimizer.step()
+        self.q1_target.load_state_dict(self.q1.state_dict())
+        self.q2_target.load_state_dict(self.q2.state_dict())
+```
+
+---
+
+## vs DDPG
+
+| Aspect | DDPG | TD3 |
+|--------|------|-----|
+| **Q-networks** | 1 | 2 (twin) |
+| **Overestimation** | Severe | Mitigated by min |
+| **Policy delay** | Every step | Every `delay` steps |
+| **Target smoothing** | ✗ | ✓ (clipped noise) |
+| **Performance** | Variable | More stable |
+
+---
+
+## Complete Implementation
+
+```python
+def update(self, replay_buffer, batch_size=256):
+    states, actions, rewards, next_states, dones = replay_buffer.sample(batch_size)
+
+    # Compute target Q (with noise and clipping)
+    with torch.no_grad():
+        noise = (torch.randn_like(actions) * self.policy_noise).clamp(-self.noise_clip, self.noise_clip)
+        next_actions = (self.actor_target(next_states) + noise).clamp(-self.action_clip, 1)
+
+        target_q1 = self.critic_target1(next_states, next_actions)
+        target_q2 = self.critic_target2(next_states, next_actions)
+        target_q = torch.min(target_q1, target_q2)
+        target = rewards + (1 - dones) * self.gamma * target_q
+
+    # Update Q-networks
+    current_q1 = self.critic1(states, actions)
+    current_q2 = self.critic2(states, actions)
+    q1_loss = F.mse_loss(current_q1, target)
+    q2_loss = F.mse_loss(current_q2, target)
+
+    # Delayed policy update
+    if self.update_actor:
+        policy_loss = -self.critic1(states, self.actor(states)).mean()
+        self.actor_optimizer.zero_grad()
+        policy_loss.backward()
+        self.actor_optimizer.step()
+```
+
+---
+
+## Key Takeaways
+
+- **Twin Q-networks** with `min()` prevents overestimation from propagating
+- **Delayed updates** let Q-values settle before policy changes
+- **Target noise** adds regularization, similar to ensemble methods
+- **Simple changes, big impact** on continuous control tasks

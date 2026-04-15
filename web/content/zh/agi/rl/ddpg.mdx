@@ -1,0 +1,159 @@
+---
+title: DDPG
+description: '深度确定性策略梯度用于连续控制'
+---
+
+# DDPG
+
+DDPG (Lillicrap et al., 2015) 使用 actor-critic 架构将 DQN 扩展到连续动作空间。
+
+---
+
+## 离散 RL 在连续空间的问题
+
+```
+标准 Q 学习:  Q(s, a) 其中 a 是离散的
+在连续空间中:  a ∈ R^n (无限动作!)
+
+无法对无限动作取 max！
+```
+
+---
+
+## 解决方案: Actor-Critic
+
+```python
+class DDPG:
+    def __init__(self, state_dim, action_dim):
+        # Actor (策略) - 输出确定性动作
+        self.actor = nn.Sequential(
+            nn.Linear(state_dim, 128),
+            nn.ReLU(),
+            nn.Linear(128, 128),
+            nn.ReLU(),
+            nn.Linear(128, action_dim),
+            nn.Tanh()  # 将动作限制在 [-1, 1]
+        )
+        self.actor_target = copy.deepcopy(self.actor)
+
+        # Critic (Q 函数) - 接受状态和动作
+        self.critic = nn.Sequential(
+            nn.Linear(state_dim + action_dim, 128),
+            nn.ReLU(),
+            nn.Linear(128, 128),
+            nn.ReLU(),
+            nn.Linear(128, 1)
+        )
+        self.critic_target = copy.deepcopy(self.critic)
+```
+
+---
+
+## 算法
+
+```python
+def ddpg_update(batch):
+    states, actions, rewards, next_states, dones = batch
+
+    # ===== Critic 更新 =====
+    with torch.no_grad():
+        next_actions = actor_target(next_states)
+        target_q = critic_target(next_states, next_actions)
+        target = rewards + gamma * (1 - dones) * target_q
+
+    current_q = critic(states, actions)
+    critic_loss = F.mse_loss(current_q, target)
+
+    critic_optimizer.zero_grad()
+    critic_loss.backward()
+    critic_optimizer.step()
+
+    # ===== Actor 更新 =====
+    # 策略梯度: ∇_θ J ≈ E[∇_a Q(s,a) ∇_θ μ_θ(s)]
+    policy_loss = -critic(states, actor(states)).mean()
+
+    actor_optimizer.zero_grad()
+    policy_loss.backward()
+    actor_optimizer.step()
+
+    # ===== 目标网络 =====
+    soft_update(actor, actor_target, tau=0.001)
+    soft_update(critic, critic_target, tau=0.001)
+```
+
+---
+
+## 探索
+
+```python
+# DDPG 是离策略，所以添加噪声用于探索
+class OUNoise:
+    def __init__(self, action_dim, mu=0, theta=0.15, sigma=0.2):
+        self.mu = mu
+        self.theta = theta
+        self.sigma = sigma
+        self.reset()
+
+    def sample(self):
+        dx = self.theta * (self.mu - self.x) + self.sigma * torch.randn_like(self.x)
+        self.x += dx
+        return self.x
+
+# 训练中:
+action = actor(state).detach() + noise.sample()
+```
+
+---
+
+## 完整训练循环
+
+```python
+def train_ddpg(env, num_episodes=500):
+    replay_buffer = ReplayBuffer(1000000)
+    noise = OUNoise(action_dim)
+
+    for episode in range(num_episodes):
+        state = env.reset()
+        episode_reward = 0
+
+        for step in range(max_steps):
+            action = actor(state) + noise.sample()
+            action = torch.clamp(action, -1, 1)
+
+            next_state, reward, done, _ = env.step(action.numpy())
+
+            replay_buffer.push(state, action, reward, next_state, done)
+            state = next_state
+            episode_reward += reward
+
+            if len(replay_buffer) > batch_size:
+                batch = replay_buffer.sample(batch_size)
+                ddpg_update(batch)
+
+            if done:
+                break
+
+        print(f"Episode {episode}: {episode_reward}")
+```
+
+---
+
+## 关键超参数
+
+| 参数 | 典型值 | 效果 |
+|------|--------|------|
+| **回放缓冲区** | 1,000,000 | 样本多样性 |
+| **Batch size** | 256 | 梯度稳定性 |
+| **γ (折扣)** | 0.99 | 未来奖励 |
+| **τ (软更新)** | 0.001 | 目标网络速度 |
+| **Actor LR** | 1e-4 | 策略学习 |
+| **Critic LR** | 1e-3 | Q 函数学习 |
+
+---
+
+## 局限性
+
+- **超参数敏感** — 需要仔细调优
+- **过度估计** — Q 值可能爆炸
+- **探索** — 需要连续噪声过程
+- **TD 学习问题** — 在连续空间中的自举

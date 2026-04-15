@@ -1,0 +1,158 @@
+---
+title: YOLO-World
+description: 'Real-time open-vocabulary object detection'
+---
+
+# YOLO-World
+
+YOLO-World (Tencent AI Lab, 2024) transforms YOLO from **fixed-category detection** into **text-prompted open-vocabulary detection**.
+
+**Core formula:**
+```
+YOLO-World = YOLO (find where) + Text-Vision Alignment (call it what)
+```
+
+---
+
+## The Problem It Solves
+
+Traditional YOLO can only detect categories fixed at training: person, car, cat.
+
+But you often want to detect:
+- "blue water cup"
+- "construction helmet"
+- "white dog"
+- "iPhone"
+- "QR code"
+
+Adding new categories traditionally requires re-annotation and retraining.
+
+YOLO-World keeps YOLO's real-time speed while gaining **CLIP-like open-vocabulary capability**.
+
+---
+
+## Architecture
+
+```
+Image → YOLO Backbone → Visual Features
+                                    ↓
+Text Prompts → CLIP Text Encoder → Text Features
+                                    ↓
+                    Visual-Language Alignment → Detection Output
+```
+
+```python
+class YOLOWorld(nn.Module):
+    def __init__(self, num_queries=100):
+        super().__init__()
+        self.backbone = YOLOv8Backbone()
+        self.text_encoder = CLIPTextEncoder()  # Frozen
+        self.vl_fusion = VisionLanguageFusion(d_model=256)
+        self.det_head = YOLOWorldHead(num_queries=num_queries)
+
+    def forward(self, x, text_prompts=None):
+        img_features = self.backbone(x)
+        if text_prompts:
+            text_features = self.text_encoder(text_prompts)
+            fused = self.vl_fusion(img_features, text_features)
+        return self.det_head(fused)
+```
+
+---
+
+## How Classification Works
+
+For each region feature `v` and text prototype `t`:
+
+```
+score = similarity(v, t)  # cosine or dot product
+```
+
+The category with highest similarity wins. The classification head is no longer a fixed parameter matrix — it's **visual features matching text prototypes**.
+
+```python
+# Inference
+prompts = ["person", "laptop", "coffee cup"]
+boxes, scores, labels = model.forward(image, text_prompts=prompts)
+```
+
+---
+
+## Training
+
+YOLO-World uses **detection + vision-language alignment** supervision:
+
+| Data Type | Purpose |
+|-----------|---------|
+| COCO/VOC (boxes + categories) | Box regression, basic detection |
+| Image-Region + Text data | Learn visual-textual alignment |
+
+```python
+def yolo_world_loss(image_features, text_features, boxes):
+    loss_det = yolo_loss(pred_boxes, gt_boxes)       # Detection
+    loss_itm = contrastive_loss(image_features, text_features)  # Alignment
+    return loss_det + loss_itm
+```
+
+---
+
+## vs Traditional Detectors
+
+| Aspect | YOLO | YOLO-World | Grounding DINO |
+|--------|------|------------|---------------|
+| **Categories** | Fixed | Open vocabulary | Open vocabulary |
+| **Speed** | 280 FPS | 250+ FPS | Few FPS |
+| **Architecture** | CNN | CNN + CLIP | Transformer |
+| **Prompt** | None | Text phrases | Text phrases |
+
+---
+
+## Performance
+
+| Model | mAP@50 | FPS |
+|-------|--------|-----|
+| YOLOv8 | 80.7 | 280 |
+| YOLO-World-S | 78.2 | 450+ |
+| YOLO-World-M | 81.1 | 350+ |
+| YOLO-World-L | 82.8 | 250+ |
+
+---
+
+## Prompt Caching for Speed
+
+Text features are pre-encoded and cached — no expensive cross-attention at inference:
+
+```python
+# Offline: pre-encode text prototypes
+text_features = text_encoder(["helmet", "vest", "forklift"])
+
+# Online: just match
+for region in image_regions:
+    scores = dot(region_features, text_features)
+```
+
+---
+
+## Limitations
+
+- **Short prompts work better**: "person" > "a partially occluded red ceramic cup"
+- **Similar categories confuse**: cup/mug, bus/truck, sofa/chair
+- **Fine-grained unseen classes**: Not全能, can generalize but not perfectly
+- **Prompt sensitivity**: "dog" vs "brown dog" vs "puppy" yield different results
+
+---
+
+## Deployment
+
+```python
+from yoloworld import YOLOWorldDetector
+
+detector = YOLOWorldDetector("yolo-world-l.pt")
+results = detector.detect(
+    image,
+    prompts=["person", "helmet", "vest"],
+    confidence=0.3
+)
+```
+
+**Use cases:** Robotics, industrial inspection, surveillance, automation scripts — any scenario where you want to detect categories without retraining.

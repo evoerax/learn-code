@@ -1,0 +1,96 @@
+---
+title: ConvNeXt
+description: '让 CNN 接近 Transformer 性能的现代卷积网络'
+---
+
+# ConvNeXt
+
+ConvNeXt (Liu et al., 2022) 通过引入视觉 Transformer 的设计元素来现代化普通 CNN，在保持纯卷积的同时达到与 Transformer 相当的性能。
+
+---
+
+## 核心设计原则
+
+ConvNeXt 通过现代技术更新 ResNet：
+
+| 原则 | 传统 CNN | ConvNeXt |
+|------|---------|----------|
+| **宏观设计** | Stage 比例 1:1:1:1 | Swin-T 比例 (1:1:3:1) |
+| **深度卷积** | 标准卷积 | 3x3 深度可分离卷积 |
+| **激活函数** | ReLU | GELU |
+| **归一化** | BatchNorm | LayerNorm |
+| **FFN 等价** | conv 1x1 → conv 1x1 | 倒置瓶颈 |
+
+---
+
+## 倒置瓶颈 (Inverted Bottleneck)
+
+```python
+class ConvNeXtBlock(nn.Module):
+    def __init__(self, dim, drop_path=0.):
+        super().__init__()
+        # 类似 MobileNet 倒置瓶颈
+        self.dwconv = nn.Conv2d(dim, dim, 7, padding=3, groups=dim)  # 深度卷积
+        self.norm = nn.LayerNorm(dim, eps=1e-6)
+        self.pwconv1 = nn.Linear(dim, 4 * dim)  # 扩展
+        self.act = nn.GELU()
+        self.pwconv2 = nn.Linear(4 * dim, dim)  # 压缩
+
+    def forward(self, x):
+        input = x
+        x = self.dwconv(x)
+        x = x.permute(0, 2, 3, 1)  # NCHW → NHWC
+        x = self.norm(x)
+        x = self.pwconv1(x)
+        x = self.act(x)
+        x = self.pwconv2(x)
+        x = x.permute(0, 3, 1, 2)  # NHWC → NCHW
+        return x + input
+```
+
+---
+
+## 架构变体
+
+| 模型 | 层数 | 隐藏维度 | FLOPs |
+|------|------|---------|-------|
+| **ConvNeXt-T** | [3,3,9,3] | 96 | 4.5G |
+| **ConvNeXt-S** | [3,3,9,3] | 128 | 8.7G |
+| **ConvNeXt-B** | [3,3,27,3] | 128 | 15.6G |
+| **ConvNeXt-L** | [3,3,27,3] | 192 | 24.9G |
+| **ConvNeXt-XL** | [3,3,27,3] | 384 | 39.8G |
+
+---
+
+## vs Vision Transformers
+
+| 方面 | ConvNeXt | Swin Transformer |
+|------|----------|------------------|
+| **架构** | 纯卷积 | Transformer |
+| **归纳偏置** | 强 (局部性) | 弱 |
+| **训练** | 需数据较少 | 需大数据集 |
+| **推理速度** | 快 (无注意力) | 较慢 |
+| **微调** | 更简单 | 对尺度敏感 |
+
+---
+
+## 性能 (ImageNet)
+
+| 模型 | Top-1 | 参数量 | FLOPs |
+|------|-------|--------|-------|
+| Swin-T | 81.3% | 28M | 4.5G |
+| **ConvNeXt-T** | 82.1% | 28M | 4.5G |
+| Swin-S | 83.0% | 50M | 8.7G |
+| **ConvNeXt-S** | 83.1% | 50M | 8.7G |
+| Swin-B | 83.9% | 88M | 15.9G |
+| **ConvNeXt-B** | 83.8% | 89M | 15.6G |
+
+---
+
+## 核心要点
+
+- **CNN 可以匹配 Transformer** — 通过采用现代设计选择
+- **深度可分离卷积 + 倒置瓶颈** — 来自 MobileNet 概念
+- **LayerNorm** — 而非 BatchNorm 用于最后阶段
+- **GELU** — 激活函数与 Transformer 一致
+- **纯卷积** — 意味着更简单的部署和更快的推理

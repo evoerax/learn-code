@@ -1,0 +1,126 @@
+---
+title: MobileNetV3
+description: 'Efficient mobile CNN with NAS and h-swish activation'
+---
+
+# MobileNetV3
+
+MobileNetV3 (Howard et al., 2019) uses **NAS** and **h-swish** to achieve state-of-art performance on mobile devices.
+
+---
+
+## Key Innovations
+
+| Innovation | Description |
+|------------|-------------|
+| **h-swish** | Hard-Swish: `h-swish(x) = x * relu6(x+3) / 6` |
+| **Squeeze-Excite** | Channel attention with global pooling |
+| **NAS** | Network architecture search for blocks |
+| **Reduced channels** | Less channels in early layers |
+
+---
+
+## Hard-Swish Activation
+
+```python
+def h_swish(x):
+    return x * torch.relu6(x + 3) / 6
+
+# vs Swish: x * sigmoid(x)
+# h-swish is hardware-friendly (no sigmoid)
+```
+
+---
+
+## MobileNetV3 Block
+
+```python
+class MobileNetV3Block(nn.Module):
+    def __init__(self, in_channels, out_channels, exp_ratio=4, se=True, activation='hswish'):
+        super().__init__()
+        mid_channels = in_channels * exp_ratio
+        self.act = h_swish if activation == 'hswish' else nn.ReLU()
+
+        # Expansion
+        self.conv1 = nn.Conv2d(in_channels, mid_channels, 1)
+        self.bn1 = nn.BatchNorm2d(mid_channels)
+
+        # Depthwise
+        self.dwconv = nn.Conv2d(mid_channels, mid_channels, 3, padding=1, groups=mid_channels)
+        self.bn2 = nn.BatchNorm2d(mid_channels)
+
+        # Squeeze-Excite
+        self.se = SEBlock(mid_channels) if se else nn.Identity()
+
+        # Projection
+        self.conv2 = nn.Conv2d(mid_channels, out_channels, 1)
+        self.bn3 = nn.BatchNorm2d(out_channels)
+
+    def forward(self, x):
+        x = self.conv1(x)
+        x = self.bn1(x)
+        x = self.act(x)
+
+        x = self.dwconv(x)
+        x = self.bn2(x)
+        x = self.se(x)
+
+        x = self.conv2(x)
+        x = self.bn3(x)
+        return x
+```
+
+---
+
+## Squeeze-Excite
+
+```python
+class SEBlock(nn.Module):
+    def __init__(self, channels, reduction=4):
+        super().__init__()
+        self.pool = nn.AdaptiveAvgPool2d(1)
+        self.fc = nn.Sequential(
+            nn.Linear(channels, channels // reduction),
+            nn.ReLU(),
+            nn.Linear(channels // reduction, channels),
+            nn.Hardsigmoid()
+        )
+
+    def forward(self, x):
+        b, c, _, _ = x.size()
+        y = self.pool(x).view(b, c)
+        y = self.fc(y).view(b, c, 1, 1)
+        return x * y.expand_as(x)
+```
+
+---
+
+## Variants
+
+| Model | Top-1 | Params | FLOPs | CPU (ms) |
+|-------|-------|--------|-------|----------|
+| **MobileNetV3-S** | 67.7% | 2.5M | 56M | 15.8 |
+| **MobileNetV3-M** | 74.5% | 5.4M | 112M | 25.2 |
+| **MobileNetV3-L** | 77.6% | 7.5M | 155M | 38.0 |
+| **MobileNetV3-L** (stride 2) | 79.0% | 7.5M | 217M | 47.0 |
+
+---
+
+## vs MobileNetV2
+
+| Aspect | V2 | V3 |
+|--------|----|----|
+| **Activation** | ReLU6 | h-swish |
+| **SE** | ✗ | ✓ |
+| **Last stage** | Full | Reduced |
+| **Speed** | Fast | Faster |
+| **Accuracy** | Baseline | +2-3% |
+
+---
+
+## Key Takeaways
+
+- **h-swish** is hardware-friendly approximation of swish
+- **Squeeze-Excite** adds channel attention efficiently
+- **NAS-designed** blocks for optimal mobile performance
+- **Reduced last stage** saves computation without accuracy loss

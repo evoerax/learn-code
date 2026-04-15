@@ -1,0 +1,106 @@
+---
+title: REDQ
+description: '随机化集成双 Q 学习'
+---
+
+# REDQ
+
+REDQ (Chen et al., 2021) 使用 Q 函数集成与随机更新以获得更好的离策略学习。
+
+---
+
+## Double DQN 的问题
+
+标准 Double DQN 使用两个 Q 网络减少过度估计，但：
+- 更新不是真正独立的
+- 集成多样性有限
+
+---
+
+## REDQ 算法
+
+```python
+class REDQ:
+    def __init__(self, state_dim, action_dim, n_q=10, G=2):
+        # Q 网络集成
+        self.Q = [QNetwork(state_dim, action_dim) for _ in range(n_q)]
+        self.target_Q = [copy.deepcopy(q) for q in self.Q]
+
+        # G = 每步要更新的 Q 网络数量
+        self.G = G
+        self.n_q = n_q
+
+    def update(self, batch):
+        states, actions, rewards, next_states, dones = batch
+
+        # 采样随机子集的 Q 网络进行更新
+        indices = random.sample(range(self.n_q), self.G)
+
+        for idx in indices:
+            # 使用采样 Q 函数的最小值
+            with torch.no_grad():
+                next_actions = self.get_action(next_states)
+                next_q = torch.minimum(
+                    *[self.target_Q[i](next_states, next_actions)
+                      for i in indices]
+                )
+                target = rewards + gamma * (1 - dones) * next_q
+
+            # 当前 Q 估计
+            current_q = self.Q[idx](states, actions)
+
+            # MSE 损失
+            loss = F.mse_loss(current_q, target)
+
+            loss.backward()
+            self.optimizer.step()
+
+        # 定期目标更新
+        if self.update_step % self.target_update_freq == 0:
+            for i in range(self.n_q):
+                self.target_Q[i].load_state_dict(self.Q[i].state_dict())
+```
+
+---
+
+## 关键设计选择
+
+| 参数 | 典型值 | 效果 |
+|------|--------|------|
+| **n_q** | 10-20 | 集成大小 |
+| **G** | 2-5 | 每步更新数 |
+| **目标更新频率** | 1-10 | 同步目标的频率 |
+
+---
+
+## vs TD3
+
+| 方面 | TD3 | REDQ |
+|------|------|------|
+| **Q 网络** | 2 | 10-20 |
+| **每步更新** | 1 | G |
+| **目标选择** | 2 个最小 | G 个最小 |
+| **过度估计** | 有限减少 | 更好控制 |
+| **样本效率** | 中等 | 更高 |
+
+---
+
+## REDQ 为什么有效
+
+```python
+# 在 TD3 中，取 2 个 Q 值的最小值仍然允许过度估计
+# REDQ 取更大随机子集的最小值
+
+# 数学洞察:
+# E[min(Q1, Q2, ..., Qn)] ≤ E[Qi]  # 低估偏差
+# 但最小值的方差更低
+# 这导致更稳定的训练
+```
+
+---
+
+## 实用技巧
+
+- **G 应该远小于 n_q** 以保持低估边界
+- **n_q=10, G=2** 是一个好的起点
+- **目标更新频率** 为 1（每步）效果很好

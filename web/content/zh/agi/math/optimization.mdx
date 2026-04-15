@@ -1,0 +1,114 @@
+---
+title: Optimization
+description: '梯度下降及其变体'
+---
+
+# 优化
+
+优化是机器学习的核心 — 找到使目标函数最小化（或最大化）的参数。
+
+---
+
+## 梯度下降
+
+```python
+def gradient_descent(f, x, lr=0.01, iters=1000):
+    """基础梯度下降"""
+    for _ in range(iters):
+        grad = torch.autograd.grad(f(x), x)[0]
+        x = x - lr * grad
+    return x
+```
+
+---
+
+## 关键算法
+
+| 算法 | 更新规则 | 关键特征 |
+|------|---------|----------|
+| **GD** | x -= lr * ∇f | 原始版本 |
+| **SGD** | x -= lr * ∇f(batch) | 随机性 |
+| **Momentum** | v = βv + (1-β)∇f; x -= lr*v | 加速收敛 |
+| **AdaGrad** | x -= lr * ∇f / √(ε + Σg²) | 参数级学习率 |
+| **RMSProp** | x -= lr * ∇f / √(ε + E[g²]) | 衰减求和 |
+| **Adam** | m = β₁m + (1-β₁)∇f; v = β₂v + (1-β₂)(∇f)² | 自适应 + 动量 |
+
+---
+
+## Adam 优化器
+
+```python
+class Adam:
+    def __init__(self, lr=1e-3, beta1=0.9, beta2=0.999, eps=1e-8):
+        self.lr = lr
+        self.beta1 = beta1
+        self.beta2 = beta2
+        self.eps = eps
+        self.m = 0  # 一阶矩估计
+        self.v = 0  # 二阶矩估计
+        self.t = 0  # 时间步
+
+    def step(self, grad):
+        self.t += 1
+        self.m = self.beta1 * self.m + (1 - self.beta1) * grad
+        self.v = self.beta2 * self.v + (1 - self.beta2) * (grad ** 2)
+
+        # 偏差校正
+        m_hat = self.m / (1 - self.beta1 ** self.t)
+        v_hat = self.v / (1 - self.beta2 ** self.t)
+
+        return self.lr * m_hat / (torch.sqrt(v_hat) + self.eps)
+```
+
+---
+
+## 学习率调度
+
+```python
+# 步衰减
+def step_decay(epoch):
+    return base_lr * (0.1 ** (epoch // 30))
+
+# 余弦退火
+def cosine_annealing(epoch, T_max=100):
+    return base_lr * (1 + torch.cos(torch.pi * epoch / T_max)) / 2
+
+# 预热 + 衰减
+def warmup_cosine(epoch, warmup=5, T_max=100):
+    if epoch < warmup:
+        return base_lr * epoch / warmup
+    return base_lr * (1 + torch.cos(torch.pi * (epoch - warmup) / (T_max - warmup))) / 2
+```
+
+---
+
+## 实用技巧
+
+| 问题 | 解决方案 |
+|------|----------|
+| **损失不下降** | 检查梯度流，增加学习率 |
+| **损失 NaN** | 梯度裁剪，降低学习率 |
+| **振荡** | 添加动量，使用更大 batch |
+| **泛化差** | 正则化，早停 |
+| **鞍点** | Adam，正确初始化 |
+
+---
+
+## 损失曲面
+
+```
+        全局最小值
+              ↓
+         \    |    /
+          \   |   /
+           \  |  /
+            \ | /
+    局部      \|/    局部
+    最小值     X     最小值
+            / | \
+           /  |  \
+```
+
+- **GD 困难于**: 平原、鞍点
+- **Momentum 帮助**: 逃离局部最小
+- **Adam**: 通常是最佳选择

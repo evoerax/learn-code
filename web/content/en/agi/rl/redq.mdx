@@ -1,0 +1,106 @@
+---
+title: REDQ
+description: 'Randomized Ensemble Double Q-Learning'
+---
+
+# REDQ
+
+REDQ (Chen et al., 2021) uses an ensemble of Q-functions with random updates for better off-policy learning.
+
+---
+
+## Problem with Double DQN
+
+Standard Double DQN uses two Q-networks to reduce overestimation, but:
+- Updates are not truly independent
+- Ensemble diversity is limited
+
+---
+
+## REDQ Algorithm
+
+```python
+class REDQ:
+    def __init__(self, state_dim, action_dim, n_q=10, G=2):
+        # Ensemble of Q-networks
+        self.Q = [QNetwork(state_dim, action_dim) for _ in range(n_q)]
+        self.target_Q = [copy.deepcopy(q) for q in self.Q]
+
+        # G = number of Q-networks to update in each step
+        self.G = G
+        self.n_q = n_q
+
+    def update(self, batch):
+        states, actions, rewards, next_states, dones = batch
+
+        # Sample random subset of Q-networks for update
+        indices = random.sample(range(self.n_q), self.G)
+
+        for idx in indices:
+            # Use minimum over sampled Q-functions
+            with torch.no_grad():
+                next_actions = self.get_action(next_states)
+                next_q = torch.minimum(
+                    *[self.target_Q[i](next_states, next_actions)
+                      for i in indices]
+                )
+                target = rewards + gamma * (1 - dones) * next_q
+
+            # Current Q estimate
+            current_q = self.Q[idx](states, actions)
+
+            # MSE loss
+            loss = F.mse_loss(current_q, target)
+
+            loss.backward()
+            self.optimizer.step()
+
+        # Periodic target update
+        if self.update_step % self.target_update_freq == 0:
+            for i in range(self.n_q):
+                self.target_Q[i].load_state_dict(self.Q[i].state_dict())
+```
+
+---
+
+## Key Design Choices
+
+| Parameter | Typical Value | Effect |
+|-----------|---------------|--------|
+| **n_q** | 10-20 | Ensemble size |
+| **G** | 2-5 | Updates per step |
+| **Target update freq** | 1-10 | How often to sync targets |
+
+---
+
+## vs TD3
+
+| Aspect | TD3 | REDQ |
+|--------|------|------|
+| **Q-networks** | 2 | 10-20 |
+| **Updates per step** | 1 | G |
+| **Target selection** | Min of 2 | Min of G |
+| **Overestimation** | Limited reduction | Better controlled |
+| **Sample efficiency** | Medium | Higher |
+
+---
+
+## Why REDQ Works
+
+```python
+# In TD3, taking min over 2 Q-values still allows overestimation
+# REDQ takes min over a larger random subset
+
+# Mathematical insight:
+# E[min(Q1, Q2, ..., Qn)] ≤ E[Qi]  # Underestimation bias
+# But variance of min is lower
+# This leads to more stable training
+```
+
+---
+
+## Practical Tips
+
+- **G should be << n_q** to maintain underestimate margin
+- **n_q=10, G=2** is a good starting point
+- **Target update frequency** of 1 (every step) works well

@@ -1,0 +1,143 @@
+---
+title: A3C
+description: 'Asynchronous Advantage Actor-Critic'
+---
+
+# A3C
+
+A3C (Mnih et al., 2016) uses asynchronous gradient updates for stable and efficient deep RL.
+
+---
+
+## Key Innovation
+
+Multiple agents run in parallel, each with its own environment copy, updating a shared network asynchronously.
+
+```
+┌─────────────┐     ┌─────────────┐     ┌─────────────┐
+│   Worker 1   │     │   Worker 2   │     │   Worker N   │
+│  (env, π)   │     │  (env, π)   │     │  (env, π)   │
+└──────┬──────┘     └──────┬──────┘     └──────┬──────┘
+       │                   │                   │
+       └───────────────────┼───────────────────┘
+                           │
+                    ┌──────▼──────┐
+                    │   Global    │
+                    │   Network   │
+                    └─────────────┘
+```
+
+---
+
+## Algorithm
+
+```python
+class A3C:
+    def __init__(self, env, policy, value_net, optimizer, num_workers=16):
+        self.env = env
+        self.policy = policy
+        self.value_net = value_net
+        self.optimizer = optimizer
+        self.num_workers = num_workers
+
+    def worker(self, worker_id):
+        env = create_env()  # Each worker has own env
+        local_policy = copy.deepcopy(self.policy)
+
+        while True:
+            # Sync with global
+            local_policy.load_state_dict(self.policy.state_dict())
+
+            # Collect trajectories
+            states, actions, rewards, values = [], [], [], []
+
+            for _ in range(self.t_max):  # e.g., 20 steps
+                state = env.reset()
+                action, log_prob = local_policy.select_action(state)
+                value = self.value_net(state)
+
+                states.append(state)
+                actions.append(action)
+                values.append(value)
+
+                state, reward, done, _ = env.step(action)
+                rewards.append(reward)
+
+                if done:
+                    break
+
+            # Compute returns
+            R = 0 if done else self.value_net(state).item()
+            returns = compute_returns(rewards, values, R, self.gamma, self.lambda_)
+
+            # Update global network
+            loss = compute_a3c_loss(states, actions, returns, values,
+                                   local_policy, self.policy)
+            self.optimizer.zero_grad()
+            loss.backward()
+            self.optimizer.step()
+```
+
+---
+
+## Advantage Estimation
+
+```python
+def compute_gae(rewards, values, next_value, gamma=0.99, lambda_=0.95):
+    """
+    GAE: General Advantage Estimation
+    Balances bias and variance via λ parameter
+    """
+    advantages = []
+    gae = 0
+
+    for t in reversed(range(len(rewards))):
+        delta = rewards[t] + gamma * next_value - values[t]
+        gae = delta + gamma * lambda_ * gae
+        advantages.insert(0, gae)
+        next_value = values[t]
+
+    return advantages
+```
+
+---
+
+## Loss Function
+
+```python
+def a3c_loss(log_probs, actions, returns, values, entropy_coef=0.01):
+    """
+    Total loss = Policy loss + Value loss - Entropy bonus
+    """
+    # Policy gradient loss (actor)
+    policy_loss = -(log_probs.gather(1, actions.unsqueeze(1)) * advantages).mean()
+
+    # Value function loss (critic)
+    value_loss = F.mse_loss(values.squeeze(), returns)
+
+    # Entropy bonus for exploration
+    entropy = -(log_probs * log_probs.exp()).sum(dim=-1).mean()
+
+    return policy_loss + 0.5 * value_loss - entropy_coef * entropy
+```
+
+---
+
+## vs A2C
+
+| Aspect | A2C | A3C |
+|--------|------|-----|
+| **Updates** | Synchronous | Asynchronous |
+| **Workers** | Wait for all | Update immediately |
+| **GPU utilization** | Better | Variable |
+| **Speed** | Faster (no idle) | May be slower |
+| **Stability** | Good | Good (less due to async) |
+
+---
+
+## Key Takeaways
+
+- **Asynchronous updates** enable exploration diversity
+- **Multiple environments** reduce correlation in updates
+- **GAE** provides efficient advantage estimation
+- **Simple to implement** — no replay buffer needed

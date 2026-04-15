@@ -1,61 +1,172 @@
 ---
-title: PPO 近端策略优化
-description: 'Proximal Policy Optimization'
+title: PPO
+description: '深入理解近端策略优化'
 ---
 
-# PPO
+# PPO 深入解析
 
-简化版 TRPO，广泛应用。
+PPO (Schulman et al., 2017) 因其简单性、稳定性和广泛适用性成为最广泛使用的强化学习算法。
 
 ---
 
-## PPO 损失
+## PPO 解决的问题
+
+```
+策略梯度方法:  L(θ) = ∇_θ E[∑ r_t]
+              问题: 大幅策略变化可能导致不稳定
+
+TRPO:          max L(θ) s.t. KL(π_θ || π_θ_old) ≤ δ
+              问题: 复杂的约束优化
+
+PPO:           L(θ) = min(L_CLIP(θ), L_KL(θ))
+              解决方案: 裁剪代理目标函数
+```
+
+---
+
+## 裁剪代理目标函数
 
 ```python
 def ppo_loss(old_log_probs, new_log_probs, advantages, clip_eps=0.2):
-    # 比率
+    """
+    ratio = π_θ(a|s) / π_θ_old(a|s)
+
+    无裁剪:     L = ratio * A
+                如果 ratio=5 且 A>0，巨大的策略变化！
+
+    有裁剪:     L = min(ratio * A, clip(ratio, 1-ε, 1+ε) * A)
+                当 A>0 且 ratio>1+ε 时，梯度 → 0
+                当 A<0 且 ratio<1-ε 时，梯度 → 0
+    """
     ratio = torch.exp(new_log_probs - old_log_probs)
-    
-    # 剪切
+
+    # 裁剪防止破坏性更新
     clipped = torch.clamp(ratio, 1 - clip_eps, 1 + clip_eps)
-    
-    # 最小化
+
     loss = -torch.min(ratio * advantages, clipped * advantages)
     return loss.mean()
 ```
 
 ---
 
-## PPO 算法
+## 广义优势估计 (GAE)
 
 ```python
-class PPO:
-    def __init__(self, env, policy, clip_eps=0.2, k_epochs=4):
-        self.env = env
-        self.policy = policy
-        self.clip_eps = clip_eps
-        self.k_epochs = k_epochs
-    
-    def update(self, buffer):
-        for _ in range(self.k_epochs):
-            for s, a, r, s_next, done in buffer:
-                # 计算 advantage
-                advantage = compute_gae(r, done, self.policy)
-                
-                # PPO 更新
-                loss = ppo_loss(old_probs, new_probs, advantage)
-                self.policy.optimizer.zero_grad()
-                loss.backward()
-                self.policy.optimizer.step()
+def gae(rewards, values, next_values, gamma=0.99, lambda_=0.95):
+    """
+    GAE 平衡偏差和方差:
+    - λ=0: 高偏差，低方差 (TD(0))
+    - λ=1: 低偏差，高方差 (蒙特卡洛)
+    """
+    advantages = []
+    gae = 0
+
+    for t in reversed(range(len(rewards))):
+        delta = rewards[t] + gamma * next_values[t] - values[t]
+        gae = delta + gamma * lambda_ * gae
+        advantages.insert(0, gae)
+
+    return torch.tensor(advantages)
 ```
 
 ---
 
-## 超参数
+## 完整 PPO 算法
 
-| 参数 | 典型值 |
-|------|--------|
-| clip_eps | 0.2 |
-| k_epochs | 4-10 |
-| mini_batch | 64 |
-| entropy_coef | 0.01 |
+```python
+class PPO:
+    def __init__(self, env, policy, value_net, ppo_epochs=10,
+                 num_steps=2048, mini_batch=64, clip_eps=0.2,
+                 gamma=0.99, lambda_=0.95):
+        self.policy = policy
+        self.value_net = value_net
+        self.env = env
+        self.ppo_epochs = ppo_epochs
+        self.num_steps = num_steps
+        self.mini_batch = mini_batch
+        self.clip_eps = clip_eps
+        self.gamma = gamma
+        self.lambda_ = lambda_
+
+    def train(self):
+        # 收集轨迹
+        batch = self.collect_trajectories()
+
+        # 用 GAE 计算优势
+        advantages = gae(batch.rewards, batch.values, batch.next_values,
+                        self.gamma, self.lambda_)
+        returns = advantages + batch.values
+
+        # 归一化优势
+        advantages = (advantages - advantages.mean()) / (advantages.std() + 1e-8)
+
+        # PPO 更新
+        for _ in range(self.ppo_epochs):
+            indices = torch.randperm(len(batch.states))
+
+            for start in range(0, len(batch.states), self.mini_batch):
+                end = start + self.mini_batch
+                idx = indices[start:end]
+
+                # 获取当前策略的对数概率
+                new_log_probs = self.policy.get_log_probs(
+                    batch.states[idx], batch.actions[idx])
+
+                # PPO 损失
+                loss = ppo_loss(
+                    batch.old_log_probs[idx],
+                    new_log_probs,
+                    advantages[idx],
+                    self.clip_eps
+                )
+
+                # 价值损失
+                value_pred = self.value_net(batch.states[idx])
+                value_loss = F.mse_loss(value_pred.squeeze(), returns[idx])
+
+                # 总损失
+                total_loss = loss + 0.5 * value_loss - 0.01 * entropy_bonus
+
+                self.optimizer.zero_grad()
+                total_loss.backward()
+                self.optimizer.step()
+```
+
+---
+
+## 关键超参数
+
+| 参数 | 典型值 | 效果 |
+|------|--------|------|
+| **裁剪 ε** | 0.1-0.2 | 控制策略变化幅度 |
+| **GAE λ** | 0.95-0.99 | 偏差-方差权衡 |
+| **PPO 轮数** | 4-10 | 每个 batch 使用多少次 |
+| **熵系数** | 0.0-0.01 | 探索奖励 |
+| **价值系数** | 0.5-1.0 | 价值函数权重 |
+
+---
+
+## 自适应 KL 惩罚 (PPO2)
+
+```python
+def ppo2_loss(old_log_probs, new_log_probs, advantages, kl_target=0.01):
+    # 自适应 KL 惩罚而非裁剪
+    ratio = torch.exp(new_log_probs - old_log_probs)
+    kl = torch.exp(old_log_probs) * (old_log_probs - new_log_probs)
+
+    # 根据 KL 调整惩罚系数
+    kl_penalty = adaptive_kl_coef * kl.mean()
+
+    return -(ratio * advantages).mean() + kl_penalty
+```
+
+---
+
+## 常见问题与解决
+
+| 问题 | 原因 | 解决 |
+|------|------|------|
+| **损失归零** | 裁剪过于激进 | 减小 ε 到 0.1 |
+| **损失爆炸** | 价值函数差 | 增加价值系数 |
+| **策略崩溃** | 学习率太高 | 降低 LR，增大 ε |
+| **高方差** | epoch 不够 | 增加 ppo_epochs |

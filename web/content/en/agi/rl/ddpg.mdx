@@ -1,0 +1,159 @@
+---
+title: DDPG
+description: 'Deep Deterministic Policy Gradient for continuous control'
+---
+
+# DDPG
+
+DDPG (Lillicrap et al., 2015) extends DQN to continuous action spaces using an actor-critic architecture.
+
+---
+
+## Problem with Discrete RL in Continuous Spaces
+
+```
+Standard Q-learning:  Q(s, a) where a is discrete
+In continuous space:  a ∈ R^n (infinite actions!)
+
+Can't take max over infinite actions!
+```
+
+---
+
+## Solution: Actor-Critic
+
+```python
+class DDPG:
+    def __init__(self, state_dim, action_dim):
+        # Actor (policy) - outputs deterministic action
+        self.actor = nn.Sequential(
+            nn.Linear(state_dim, 128),
+            nn.ReLU(),
+            nn.Linear(128, 128),
+            nn.ReLU(),
+            nn.Linear(128, action_dim),
+            nn.Tanh()  # Bound actions to [-1, 1]
+        )
+        self.actor_target = copy.deepcopy(self.actor)
+
+        # Critic (Q-function) - takes state AND action
+        self.critic = nn.Sequential(
+            nn.Linear(state_dim + action_dim, 128),
+            nn.ReLU(),
+            nn.Linear(128, 128),
+            nn.ReLU(),
+            nn.Linear(128, 1)
+        )
+        self.critic_target = copy.deepcopy(self.critic)
+```
+
+---
+
+## Algorithm
+
+```python
+def ddpg_update(batch):
+    states, actions, rewards, next_states, dones = batch
+
+    # ===== Critic Update =====
+    with torch.no_grad():
+        next_actions = actor_target(next_states)
+        target_q = critic_target(next_states, next_actions)
+        target = rewards + gamma * (1 - dones) * target_q
+
+    current_q = critic(states, actions)
+    critic_loss = F.mse_loss(current_q, target)
+
+    critic_optimizer.zero_grad()
+    critic_loss.backward()
+    critic_optimizer.step()
+
+    # ===== Actor Update =====
+    # Policy gradient: ∇_θ J ≈ E[∇_a Q(s,a) ∇_θ μ_θ(s)]
+    policy_loss = -critic(states, actor(states)).mean()
+
+    actor_optimizer.zero_grad()
+    policy_loss.backward()
+    actor_optimizer.step()
+
+    # ===== Target Networks =====
+    soft_update(actor, actor_target, tau=0.001)
+    soft_update(critic, critic_target, tau=0.001)
+```
+
+---
+
+## Exploration
+
+```python
+# DDPG is off-policy, so we add noise for exploration
+class OUNoise:
+    def __init__(self, action_dim, mu=0, theta=0.15, sigma=0.2):
+        self.mu = mu
+        self.theta = theta
+        self.sigma = sigma
+        self.reset()
+
+    def sample(self):
+        dx = self.theta * (self.mu - self.x) + self.sigma * torch.randn_like(self.x)
+        self.x += dx
+        return self.x
+
+# In training:
+action = actor(state).detach() + noise.sample()
+```
+
+---
+
+## Complete Training Loop
+
+```python
+def train_ddpg(env, num_episodes=500):
+    replay_buffer = ReplayBuffer(1000000)
+    noise = OUNoise(action_dim)
+
+    for episode in range(num_episodes):
+        state = env.reset()
+        episode_reward = 0
+
+        for step in range(max_steps):
+            action = actor(state) + noise.sample()
+            action = torch.clamp(action, -1, 1)
+
+            next_state, reward, done, _ = env.step(action.numpy())
+
+            replay_buffer.push(state, action, reward, next_state, done)
+            state = next_state
+            episode_reward += reward
+
+            if len(replay_buffer) > batch_size:
+                batch = replay_buffer.sample(batch_size)
+                ddpg_update(batch)
+
+            if done:
+                break
+
+        print(f"Episode {episode}: {episode_reward}")
+```
+
+---
+
+## Key Hyperparameters
+
+| Parameter | Typical Value | Effect |
+|-----------|---------------|--------|
+| **Replay buffer** | 1,000,000 | Sample diversity |
+| **Batch size** | 256 | Gradient stability |
+| **γ (discount)** | 0.99 | Future rewards |
+| **τ (soft update)** | 0.001 | Target network speed |
+| **Actor LR** | 1e-4 | Policy learning |
+| **Critic LR** | 1e-3 | Q-function learning |
+
+---
+
+## Limitations
+
+- **Hyperparameter sensitive** — needs careful tuning
+- **Overestimation** — Q-values can blow up
+- **Exploration** — requires continuous noise process
+- **TD learning issues** — bootstrapping in continuous spaces

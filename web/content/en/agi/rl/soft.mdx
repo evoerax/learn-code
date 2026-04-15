@@ -1,0 +1,104 @@
+---
+title: Soft Learning
+description: 'Maximum entropy RL and soft policy gradient'
+---
+
+# Soft Learning
+
+Soft learning maximizes expected return PLUS entropy: J(π) = E[R + α·H(π)]
+
+---
+
+## Maximum Entropy Objective
+
+```python
+def soft_q_loss(q_values, next_q_values, rewards, alpha=0.1):
+    """
+    J(π) = E[Q(s,a) + α·H(π)]
+    where H(π) = -log π(a|s)
+
+    Equivalent to: J(π) = E[Q(s,a) - α·log π(a|s)]
+    """
+    # Standard SAC loss with entropy bonus
+    next_log_probs = next_q_values - alpha * torch.log_softmax(q_values, dim=-1)
+    next_values = next_q_values - alpha * next_log_probs
+
+    target = rewards + gamma * next_values
+    return F.mse_loss(q_values, target)
+```
+
+---
+
+## Soft Q-Learning
+
+```python
+class SoftQLearning:
+    def __init__(self, q_network, v_network, alpha=0.1):
+        self.q = q_network
+        self.v = v_network
+        self.alpha = alpha
+
+    def soft_q_update(self, states, actions, rewards, next_states, dones):
+        # V(s) = α * log Σ exp(Q(s,a)/α)
+        with torch.no_grad():
+            next_v = self.alpha * torch.logsumexp(
+                self.q(next_states) / self.alpha, dim=-1
+            )
+
+        target = rewards + gamma * next_v * (1 - dones)
+        q_values = self.q(states).gather(1, actions.unsqueeze(1)).squeeze()
+
+        q_loss = F.mse_loss(q_values, target)
+
+        # Update Q
+        q_loss.backward()
+        self.q_optimizer.step()
+
+        # Soft value update
+        new_v = self.alpha * torch.logsumexp(
+            self.q(states) / self.alpha, dim=-1
+        )
+        v_loss = F.mse_loss(self.v(states).squeeze(), new_v)
+        v_loss.backward()
+        self.v_optimizer.step()
+```
+
+---
+
+## Entropy Temperature
+
+```python
+def automatic_entropy_tuning(alpha, target_entropy, q_network, states):
+    """
+    Adaptively adjust entropy coefficient to achieve target entropy
+    """
+    with torch.no_grad():
+        log_pi = torch.log_softmax(q_network(states), dim=-1)
+        current_entropy = -(log_pi * log_pi.exp()).sum(dim=-1).mean()
+
+    alpha_loss = (alpha * (current_entropy - target_entropy)).mean()
+
+    return alpha_loss, -current_entropy.item()
+```
+
+---
+
+## Comparison
+
+| Algorithm | Objective | Temperature |
+|-----------|-----------|-------------|
+| **Standard RL** | E[R] | None |
+| **Max Entropy** | E[R + α·H(π)] | Fixed α |
+| **SAC** | E[R + α·H(π)] | Adaptive |
+| **SQL** | E[-α·log Z(s)] | Adaptive |
+
+---
+
+## Benefits of Soft Learning
+
+| Benefit | Why |
+|---------|-----|
+| **Exploration** | Entropy encourages diversity |
+| **Robustness** | Multiple modes preserved |
+| **Convergence** | Policy can't collapse |
+| **Transfer** | Skills don't interfere |

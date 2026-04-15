@@ -1,0 +1,110 @@
+---
+title: Information Theory
+description: 'Entropy, mutual information, and channel capacity'
+---
+
+# Information Theory
+
+Information theory provides the mathematical foundation for understanding learning, compression, and communication.
+
+---
+
+## Core Definitions
+
+### Entropy
+
+```python
+def entropy(p):
+    """H(p) = -Σ p(x) log p(x)"""
+    p = torch.clamp(p, min=1e-8)
+    return -torch.sum(p * torch.log(p))
+```
+
+### Cross-Entropy
+
+```python
+def cross_entropy(p, q):
+    """H(p, q) = -Σ p(x) log q(x)"""
+    p = torch.clamp(p, min=1e-8)
+    q = torch.clamp(q, min=1e-8)
+    return -torch.sum(p * torch.log(q))
+```
+
+### KL Divergence
+
+```python
+def kl_divergence(p, q):
+    """KL(p||q) = H(p,q) - H(p)"""
+    p = torch.clamp(p, min=1e-8)
+    q = torch.clamp(q, min=1e-8)
+    return torch.sum(p * (torch.log(p) - torch.log(q)))
+```
+
+---
+
+## Relationships
+
+```
+Cross-Entropy = Entropy + KL Divergence
+
+H(p, q) = H(p) + KL(p||q)
+
+- H(p, q) ≥ H(p)
+- KL(p||q) ≥ 0 (Gibbs' inequality)
+```
+
+---
+
+## Mutual Information
+
+```python
+def mutual_information(joint_p, margin_p):
+    """I(X;Y) = H(X) + H(Y) - H(X,Y)"""
+    return entropy(margin_p[0]) + entropy(margin_p[1]) - entropy(joint_p)
+
+# Alternative: I(X;Y) = KL(p(x,y) || p(x)p(y))
+def mutual_information_kl(p_xy, p_x, p_y):
+    p_joint = p_xy.unsqueeze(-1) * p_y.unsqueeze(0)
+    p_product = p_x.unsqueeze(-1) * p_y.unsqueeze(0)
+    return kl_divergence(p_joint, p_product)
+```
+
+---
+
+## Channel Capacity
+
+```python
+def channel_capacity(channel_matrix):
+    """
+    channel_matrix: P(y|x) transition probabilities
+    Capacity = max_{p(x)} I(X;Y)
+    """
+    # For binary symmetric channel:
+    # C = 1 - H(p) where p is flip probability
+    pass
+```
+
+---
+
+## Key Formulas
+
+| Quantity | Formula | Use Case |
+|----------|---------|----------|
+| **Entropy** | H(X) = -Σ p log p | Measure uncertainty |
+| **Cross-Entropy** | H(P,Q) = -Σ P log Q | Classification loss |
+| **KL Divergence** | KL(P\|\|Q) | Distribution matching |
+| **Mutual Info** | I(X;Y) = H(X) - H(X\|Y) | Dependency measure |
+| **Channel Capacity** | C = max_{P} I(X;Y) | Communication limits |
+
+---
+
+## In Machine Learning
+
+| Application | Information Theory Role |
+|-------------|----------------------|
+| **Classification** | Cross-entropy = softmax loss |
+| **VAE** | ELBO = log p(x) - KL(q\|\|p) |
+| **GAN** | Minimize KL between generated and real |
+| **RL** | Max entropy RL, information gain |
+| **Compression** | Huffman coding, arithmetic coding |
+| **Feature Selection** | Max mutual information |

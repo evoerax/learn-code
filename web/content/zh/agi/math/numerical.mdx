@@ -1,0 +1,143 @@
+---
+title: Numerical Methods
+description: '机器学习的数值分析'
+---
+
+# 数值方法
+
+ML 的基本数值技术：梯度检查、优化、积分。
+
+---
+
+## 梯度检查
+
+```python
+def check_gradients(f, params, epsilon=1e-7, tol=1e-5):
+    """
+    数值梯度: f'(x) ≈ (f(x+ε) - f(x-ε)) / 2ε
+    """
+    num_grads = []
+    analytical_grads = []
+
+    for i, p in enumerate(params):
+        # 数值梯度
+        plus_eps = f(params).item()
+        minus_eps = f(params).item()
+
+        p.data[i] += epsilon
+        plus_eps = f(params).item()
+        p.data[i] -= 2 * epsilon
+        minus_eps = f(params).item()
+        p.data[i] += epsilon  # 恢复
+
+        num_grad = (plus_eps - minus_eps) / (2 * epsilon)
+
+        # 检查相对误差
+        rel_error = abs(num_grad - analytical_grads[i]) / \
+                    max(abs(num_grad), abs(analytical_grads[i]), 1e-8)
+
+        if rel_error > tol:
+            print(f"梯度不匹配 at {i}: {rel_error}")
+```
+
+---
+
+## 数值积分
+
+```python
+from scipy import integrate
+import numpy as np
+
+# 梯形法则
+def trapezoidal(f, a, b, n=1000):
+    x = np.linspace(a, b, n)
+    h = (b - a) / (n - 1)
+    return h * (0.5 * f(x[0]) + f(x[1:-1]).sum() + 0.5 * f(x[-1]))
+
+# 蒙特卡洛积分
+def monte_carlo_integral(f, bounds, n=10000):
+    dim = len(bounds)
+    volume = np.prod([b[1] - b[0] for b in bounds])
+
+    samples = np.random.uniform(
+        [b[0] for b in bounds],
+        [b[1] for b in bounds],
+        (n, dim)
+    )
+    return volume * f(samples).mean()
+
+# 自适应求积 (scipy)
+result, error = integrate.quad(f, a, b)
+```
+
+---
+
+## 求根
+
+```python
+from scipy.optimize import fsolve, brentq
+
+# 牛顿法
+def newton(f, df, x0, tol=1e-6, max_iter=100):
+    x = x0
+    for _ in range(max_iter):
+        fx = f(x)
+        if abs(fx) < tol:
+            return x
+        x = x - fx / df(x)
+    return x
+
+# Brent 法 (scipy)
+root = brentq(f, a, b)  # 要求 f(a) 和 f(b) 符号相反
+
+# fsolve 用于方程组
+def system(x):
+    return [x[0]**2 + x[1]**2 - 1, x[0] - x[1]]
+root = fsolve(system, [0.5, 0.5])
+```
+
+---
+
+## 矩阵运算
+
+```python
+# 求解线性系统 Ax = b
+x = torch.linalg.solve(A, b)  # 直接法
+x = torch.linalg.gmres(A, b)  # 大矩阵迭代法
+
+# 特征值问题
+eigenvalues, eigenvectors = torch.linalg.eig(A)
+# 对称矩阵更快
+eigenvalues, eigenvectors = torch.linalg.eigh(A)
+
+# SVD
+U, S, Vh = torch.linalg.svd(A)
+# 截断 SVD
+U_k, S_k, Vh_k = torch.linalg.svd(A, full_matrices=False)
+```
+
+---
+
+## 优化
+
+```python
+from scipy.optimize import minimize
+
+# 梯度下降
+result = minimize(
+    fun=f,
+    x0=x0,
+    method='BFGS',
+    jac=grad_f,  # 可选梯度
+    options={'disp': True}
+)
+
+# 约束优化
+result = minimize(
+    fun=f,
+    x0=x0,
+    method='SLSQP',
+    constraints=constraints,
+    bounds=bounds
+)
+```

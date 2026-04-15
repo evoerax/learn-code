@@ -1,51 +1,136 @@
 ---
 title: GRPO
-description: 'Group Relative Policy Optimization'
+description: '群体相对偏好优化'
 ---
 
 # GRPO
 
-DeepSeek 提出的群体相对策略优化。
+GRPO (Sheng et al., 2025) 使用群体相对偏好信号优化语言模型。
 
 ---
 
 ## 核心思想
 
 ```python
-def grpo_loss(model, prompts, beta=0.1):
-    # 对每个 prompt 生成多个响应
-    responses = [model.generate(prompt) for _ in range(G)]
-    
-    # 计算每组内的相对偏好
-    rewards = [reward_model(prompt, resp) for resp in responses]
-    
-    # 组内归一化
-    group_mean = torch.stack(rewards).mean()
-    group_std = torch.stack(rewards).std()
-    normalized_rewards = (rewards - group_mean) / (group_std + 1e-8)
-    
-    # 相对策略优化
-    for resp, norm_r in zip(responses, normalized_rewards):
-        loss = -norm_r * model.log_prob(resp)
-    
-    return loss
+# DPO 需要参考模型 (大模型成本高)
+# GRPO 通过群体相对比较移除参考模型
+
+# 对于每个 prompt:
+# 1. 采样多个响应 (群体)
+# 2. 用奖励模型对每个评分
+# 3. 计算相对于群体均值的偏好
 ```
 
 ---
 
-## vs PPO
+## GRPO 损失
 
-| 特性 | PPO | GRPO |
-|------|-----|------|
-| 样本来源 | 旧策略 | 当前策略 |
-| 优势估计 | GAE | 组内相对 |
-| 效率 | 较低 | 较高 |
-| 稳定性 | 中等 | 较高 |
+```python
+def grpo_loss(model, prompts, responses, rewards, beta=0.1):
+    """
+    GRPO: 群体相对偏好优化
+
+    - 不需要参考模型
+    - 在每个群体内归一化奖励
+    """
+    group_size = len(responses)
+    losses = []
+
+    for prompt, group_responses, group_rewards in zip(prompts, responses, rewards):
+        # 群体内归一化奖励
+        mean_reward = torch.tensor(group_rewards).mean()
+        std_reward = torch.tensor(group_rewards).std() + 1e-8
+        normalized_rewards = [(r - mean_reward) / std_reward for r in group_rewards]
+
+        # 计算群体中每个响应的损失
+        for resp, norm_r in zip(group_responses, normalized_rewards):
+            log_prob = model.get_log_prob(prompt, resp)
+
+            # 高于均值为正，低于均值为负
+            loss = -norm_r * log_prob
+            losses.append(loss)
+
+    return torch.stack(losses).mean()
+```
 
 ---
 
-## DeepSeekMath 实践
+## vs DPO
 
-- 使用 GRPO 替代 PPO
-- 减少 50% 训练时间
-- 数学推理能力显著提升
+| 方面 | DPO | GRPO |
+|------|------|-----|
+| **参考模型** | 需要 | 不需要 |
+| **偏好信号** | 成对 (chosen vs rejected) | 群体相对 |
+| **内存** | 2 倍模型大小 | 1 倍模型大小 |
+| **样本效率** | 1:1 (每次更新一对) | 1:N (每次更新一组) |
+| **扩展性** | 较难 (参考模型) | 较易 |
+
+---
+
+## 完整训练
+
+```python
+class GRPO:
+    def __init__(self, model, reward_model, group_size=8, beta=0.1):
+        self.model = model
+        self.reward_model = reward_model
+        self.group_size = group_size
+        self.beta = beta
+
+    def train_step(self, prompts):
+        # 对每个 prompt 采样一组响应
+        group_responses = []
+        group_rewards = []
+
+        for prompt in prompts:
+            responses = [
+                self.model.generate(prompt)
+                for _ in range(self.group_size)
+            ]
+
+            # 用奖励模型评分
+            rewards = [
+                self.reward_model.score(prompt, resp)
+                for resp in responses
+            ]
+
+            group_responses.append(responses)
+            group_rewards.append(rewards)
+
+        # GRPO 损失 (群体相对)
+        loss = grpo_loss(
+            self.model,
+            prompts,
+            group_responses,
+            group_rewards,
+            self.beta
+        )
+
+        loss.backward()
+        self.optimizer.step()
+        self.optimizer.zero_grad()
+
+        return loss.item()
+```
+
+---
+
+## 优势
+
+| 优势 | 描述 |
+|------|------|
+| **无需参考** | DPO 一半的内存 |
+| **群体效率** | 每个 prompt N 个样本 |
+| **可扩展** | 更大的群体效果更好 |
+| **简单** | 无对抗训练 |
+
+---
+
+## 最佳实践
+
+| 参数 | 建议 |
+|------|------|
+| **群体大小** | 4-16 |
+| **奖励归一化** | 群体内必需 |
+| **β** | 0.1-0.3 |
+| **Prompt 多样性** | 对泛化重要 |

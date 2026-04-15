@@ -1,0 +1,130 @@
+---
+title: EfficientNet
+description: 'Compound scaling for efficient CNNs'
+---
+
+# EfficientNet
+
+EfficientNet (Tan et al., 2019) uses **compound scaling** to efficiently balance network depth, width, and resolution.
+
+---
+
+## Core Innovation
+
+Traditional scaling:
+- **Depth scaling**: More layers → harder to train
+- **Width scaling**: More channels → more parameters
+- **Resolution scaling**: Higher res → more FLOPs but less accuracy gain
+
+EfficientNet uses **compound coefficient φ**:
+
+```
+depth: d = α^φ
+width: w = β^φ
+resolution: r = γ^φ
+
+s.t. α · β² · γ² ≈ 2
+φ is scaling factor (typically 1)
+```
+
+```python
+def efficientnet_scale(model_name, phi):
+    # α, β, γ are derived from φ
+    scales = {
+        'b0': (1.0, 1.0, 224),
+        'b1': (1.0, 1.1, 240),
+        'b2': (1.1, 1.2, 260),
+        'b3': (1.2, 1.4, 300),
+        'b4': (1.4, 1.8, 380),
+        'b5': (1.6, 2.2, 456),
+        'b6': (1.8, 2.6, 528),
+        'b7': (2.0, 3.1, 600),
+    }
+    return scales[model_name]
+```
+
+---
+
+## MBConv Block
+
+```python
+class MBConv(nn.Module):
+    def __init__(self, in_channels, out_channels, expand_ratio=4):
+        super().__init__()
+        mid_channels = in_channels * expand_ratio
+
+        # Expansion (only if expand_ratio != 1)
+        self.expand = nn.Conv2d(in_channels, mid_channels, 1) if expand_ratio != 1 else nn.Identity()
+        self.bn1 = nn.BatchNorm2d(mid_channels)
+        self.act = nn.SiLU()
+
+        # Depthwise conv
+        self.dwconv = nn.Conv2d(mid_channels, mid_channels, 3, padding=1, groups=mid_channels)
+        self.bn2 = nn.BatchNorm2d(mid_channels)
+
+        # Projection
+        self.project = nn.Conv2d(mid_channels, out_channels, 1)
+        self.bn3 = nn.BatchNorm2d(out_channels)
+
+    def forward(self, x):
+        x = self.expand(x)
+        x = self.bn1(x)
+        x = self.act(x)
+        x = self.dwconv(x)
+        x = self.bn2(x)
+        x = self.act(x)
+        x = self.project(x)
+        x = self.bn3(x)
+        return x
+```
+
+---
+
+## Architecture Variants
+
+| Model | Top-1 | Params | FLOPs | Resolution |
+|-------|-------|--------|-------|------------|
+| **EfficientNet-B0** | 77.1% | 5.3M | 0.39G | 224 |
+| **EfficientNet-B1** | 79.1% | 7.8M | 0.70G | 240 |
+| **EfficientNet-B2** | 80.1% | 9.2M | 1.0G | 260 |
+| **EfficientNet-B3** | 81.6% | 12M | 1.8G | 300 |
+| **EfficientNet-B4** | 82.6% | 19M | 4.2G | 380 |
+| **EfficientNet-B5** | 83.3% | 30M | 9.9G | 456 |
+| **EfficientNet-B6** | 83.9% | 43M | 19G | 528 |
+| **EfficientNet-B7** | 84.0% | 66M | 37G | 600 |
+
+---
+
+## vs ResNet
+
+| Aspect | ResNet-50 | EfficientNet-B3 |
+|--------|-----------|-----------------|
+| **Top-1** | 76.2% | 81.6% |
+| **Params** | 26M | 12M |
+| **FLOPs** | 4.1G | 1.8G |
+| **Better?** | — | 5.4% higher, 2.3x less |
+
+---
+
+## EfficientNetV2
+
+EfficientNetV2 (2021) improves with:
+- **Fused-MBConv** in early layers
+- **Smaller expansion ratio** (often 1)
+- **Faster training** with progressive learning
+- **Better at smaller resolutions**
+
+| Model | Top-1 | Params | FLOPs | Speed |
+|-------|-------|--------|-------|-------|
+| **V2-S** | 84.1% | 21M | 8.4M | 1.6x faster |
+| **V2-M** | 85.0% | 54M | 25M | — |
+| **V2-L** | 85.5% | 120M | 56M | — |
+
+---
+
+## Key Takeaways
+
+- **Compound scaling** achieves better efficiency than single-dimension scaling
+- **MBConv** (mobile inverted bottleneck) reduces parameters
+- **4-10x more efficient** than ResNet at similar accuracy
+- **EfficientNetV2** adds progressive training and fused operations

@@ -1,0 +1,108 @@
+---
+title: IQL
+description: 'Implicit Q-Learning for offline RL'
+---
+
+# IQL
+
+IQL (Kostrikov et al., 2022) achieves high returns in offline RL without explicit behavior cloning by using expectile regression.
+
+---
+
+## Problem with Offline RL
+
+Standard offline RL methods suffer from:
+- **Distribution shift**: Q-function extrapolates to out-of-distribution actions
+- **Overestimation**: Distributional shift causes Q-values to explode
+
+IQL avoids this by learning **implicit Q-functions** that don't extrapolate to unseen actions.
+
+---
+
+## Expectile Regression
+
+Instead of mean, IQL uses expectiles — weighted averages that implicitly filter out low-value actions.
+
+```python
+def expectile_loss(diff, expectile=0.7):
+    """
+    expectile ∈ (0, 1)
+    - Higher expectile → more risk-averse (only high returns matter)
+    - As expectile → 1, approaches max
+    - As expectile → 0, approaches min
+    """
+    weight = torch.abs(expectile - (diff < 0).float())
+    return weight * diff**2
+```
+
+---
+
+## Algorithm
+
+```python
+class IQL:
+    def __init__(self, policy, q1, q2, v, discount=0.99, beta=3.0):
+        self.policy = policy
+        self.q1, self.q2 = q1, q2
+        self.v = v
+        self.discount = discount
+        self.beta = beta  # Temperature for advantage weighting
+
+    def train(self, buffer):
+        batch = buffer.sample()
+
+        # Update V with expectile regression
+        with torch.no_grad():
+            q1 = self.q1(batch.state, batch.action)
+            q2 = self.q2(batch.state, batch.action)
+            q = torch.min(q1, q2)
+            adv = q - self.v(batch.state)
+            # Exponential advantage weighting
+            exp_adv = torch.exp(adv / self.beta)
+            exp_adv = torch.clamp(exp_adv, max=100)
+
+        # Value update via expectile regression
+        v_loss = expectile_loss(q - self.v(batch.state), expectile=0.7).mean()
+
+        # Q-function update (standard)
+        with torch.no_grad():
+            target_q = batch.reward + self.discount * self.v(batch.next_state)
+        q_loss = F.mse_loss(self.q1(batch.state, batch.action), target_q)
+
+        # Policy update - only on high-advantage actions
+        policy_log_probs = self.policy.log_prob(batch.state, batch.action)
+        policy_loss = -(exp_adv * policy_log_probs).mean()
+```
+
+---
+
+## vs CQL
+
+| Aspect | CQL | IQL |
+|--------|-----|-----|
+| **Approach** | Conservative Q-learning | Expectile regression |
+| **Policy extraction** | Max Q in CQL | Advantage-weighted extraction |
+| **Implicit regularization** | Explicit KL bound | Implicit via expectile |
+| **Implementation** | More complex | Simpler |
+| **Final policy** | May be too conservative | Better utility |
+
+---
+
+## Performance
+
+IQL achieves near-online RL performance on DDPG+experty tasks:
+
+| Environment | BC | CQL | IQL |
+|-------------|-----|-----|-----|
+| **HalfCheetah** | 36.2 | 38.2 | 47.4 |
+| **Hopper** | 58.0 | 57.5 | 60.8 |
+| **Walker2D** | 26.4 | 26.7 | 39.9 |
+| **Ant** | 46.7 | 46.9 | 49.0 |
+
+---
+
+## Key Insight
+
+> IQL implicitly extracts a better policy than explicit conservative methods by only learning from high-advantage experiences.
+
+The expectile regression naturally downweights low-value actions without explicit regularization.

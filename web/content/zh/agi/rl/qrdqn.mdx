@@ -1,0 +1,121 @@
+---
+title: QR-DQN
+description: '分位数回归 DQN 用于风险敏感强化学习'
+---
+
+# QR-DQN
+
+QR-DQN (Dabney et al., 2018) 使用分位数回归来学习回报的完整分布，实现风险感知的决策。
+
+---
+
+## 标准 DQN 的问题
+
+标准 DQN 只学习**均值** Q 值：
+
+```
+Q(s,a) = E[R(s,a)]
+```
+
+这丢失了回报分布的信息：
+- 两个动作可能有相同均值但不同风险
+- 均值不能捕捉下行/上行方差
+
+---
+
+## 分位数回归
+
+不学习单个 Q 值，而是学习回报上的分布：
+
+```python
+class QRDQN(nn.Module):
+    def __init__(self, state_dim, action_dim, n_quantiles=200):
+        super().__init__()
+        self.n_quantiles = n_quantiles
+        self.quantile_dim = 64  # 每个分位数有自己的表示
+
+        self.network = nn.Sequential(
+            nn.Linear(state_dim, 128),
+            nn.ReLU(),
+            nn.Linear(128, 128),
+            nn.ReLU(),
+            nn.Linear(128, action_dim * n_quantiles)
+        )
+
+    def forward(self, state):
+        q_dist = self.network(state)
+        # Shape: (batch, action_dim * n_quantiles)
+        return q_dist.view(-1, self.n_quantiles, action_dim)
+```
+
+---
+
+## 分位数损失
+
+```python
+def quantile_loss(quantiles, target_quantiles, actions, batch_size, n_quantiles):
+    """
+    分位数回归损失:
+    - 在固定分位数分数 τ₁,...,τ_N 预测分位数值
+    - 对每个 τ 使用分位数回归损失
+    """
+    # 获取选定动作的分位数值
+    chosen_quantiles = quantiles.gather(2, actions.unsqueeze(-1).expand(batch_size, 1, n_quantiles))
+    chosen_quantiles = chosen_quantiles.squeeze(1)  # (batch, n_quantiles)
+
+    # 计算分位数分数 (论文中的 τ)
+    tau = torch.linspace(0, 1, n_quantiles + 2)[1:-1].to(quantiles.device)
+
+    # 分位数回归损失
+    td_errors = target_quantiles.unsqueeze(1) - chosen_quantiles.unsqueeze(2)
+    huber_loss = torch.where(
+        td_errors > 0,
+        tau * td_errors,
+        (tau - 1) * td_errors
+    )
+    loss = huber_loss.abs().mean()
+
+    return loss
+```
+
+---
+
+## 风险敏感性
+
+通过选择不同的分位数分数，可以控制风险：
+
+| 分位数 | 风险偏好 |
+|--------|----------|
+| **τ = 0.1** (低) | 风险厌恶 (避免坏结果) |
+| **τ = 0.5** | 中位数 (平衡) |
+| **τ = 0.9** (高) | 风险追求 (追逐好结果) |
+
+```python
+# 保守：关注低分位数
+risky_action = torch.quantile(q_dist, quantile_fraction=0.1, dim=1)
+
+# 激进：关注高分位数
+optimistic_action = torch.quantile(q_dist, quantile_fraction=0.9, dim=1)
+```
+
+---
+
+## vs 标准 DQN
+
+| 方面 | DQN | QR-DQN |
+|------|-----|--------|
+| **输出** | 单个 Q(s,a) | N 个分位数值 |
+| **损失** | 均值 MSE | 分位数回归 |
+| **风险控制** | ✗ | ✓ (通过分位数选择) |
+| **分布** | ✗ | ✓ |
+| **训练** | 更简单 | 更复杂 |
+
+---
+
+## 扩展
+
+| 算法 | 创新 |
+|------|------|
+| **IQN** | 隐式分位数网络，连续 τ |
+| **FQF** | 完全参数化的分位数函数 |
+| **RedQ** | 多目标减少方差 |

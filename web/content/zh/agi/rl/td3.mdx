@@ -1,0 +1,129 @@
+---
+title: TD3
+description: '双延迟 DDPG 用于连续控制'
+---
+
+# TD3
+
+TD3 (Twin Delayed DDPG, Fujimoto et al., 2018) 通过双 Q 网络和延迟策略更新解决 DDPG 的过度估计问题。
+
+---
+
+## 过度估计问题
+
+DDPG 存在：
+- **Q 值过度估计**: 由于使用 max 的 Bellman 方程
+- **误差累积**: 导致策略次优
+
+```
+DDPG:  Q(s,a) = r + γ * max_a' Q_target(s', a')
+                              ↑
+                    这个 max 导致过度估计！
+```
+
+---
+
+## 关键改进
+
+| 技术 | 目的 |
+|------|------|
+| **双 Q 网络** | 取最小值减少过度估计 |
+| **延迟策略更新** | 策略更新频率低于 Q 更新 |
+| **目标策略平滑** | 添加噪声到目标进行正则化 |
+
+---
+
+## 算法
+
+```python
+class TD3:
+    def __init__(self, state_dim, action_dim):
+        self.q1 = QNetwork(state_dim, action_dim)
+        self.q2 = QNetwork(state_dim, action_dim)
+        self.pi = PolicyNetwork(state_dim, action_dim)
+        self.pi_target = copy.deepcopy(self.pi)
+        self.q1_target = copy.deepcopy(self.q1)
+        self.q2_target = copy.deepcopy(self.q2)
+
+    def train(self, batch):
+        # 双 Q 网络 — 取最小值
+        with torch.no_grad():
+            noise = torch.randn_like(batch.action) * 0.2
+            noise = torch.clamp(noise, -0.5, 0.5)
+            next_action = self.pi_target(batch.next_state) + noise
+            next_action = torch.clamp(next_action, -1, 1)
+
+            target_q1 = self.q1_target(batch.next_state, next_action)
+            target_q2 = self.q2_target(batch.next_state, next_action)
+            target_q = torch.min(target_q1, target_q2)
+            target = batch.reward + self.gamma * target_q
+
+        # Q 函数更新
+        q1_loss = F.mse_loss(self.q1(batch.state, batch.action), target)
+        q2_loss = F.mse_loss(self.q2(batch.state, batch.action), target)
+
+        # 延迟策略更新
+        if self.train_step % self.delay == 0:
+            pi_loss = -self.q1(batch.state, self.pi(batch.state)).mean()
+
+            self.pi_optimizer.step()
+            self.pi_target.load_state_dict(self.pi.state_dict())
+
+        self.q1_optimizer.step()
+        self.q2_optimizer.step()
+        self.q1_target.load_state_dict(self.q1.state_dict())
+        self.q2_target.load_state_dict(self.q2.state_dict())
+```
+
+---
+
+## vs DDPG
+
+| 方面 | DDPG | TD3 |
+|------|------|-----|
+| **Q 网络** | 1 | 2 (双) |
+| **过度估计** | 严重 | 通过 min 缓解 |
+| **策略延迟** | 每步更新 | 每 `delay` 步更新 |
+| **目标平滑** | ✗ | ✓ (截断噪声) |
+| **性能** | 不稳定 | 更稳定 |
+
+---
+
+## 完整实现
+
+```python
+def update(self, replay_buffer, batch_size=256):
+    states, actions, rewards, next_states, dones = replay_buffer.sample(batch_size)
+
+    # 计算目标 Q（带噪声和截断）
+    with torch.no_grad():
+        noise = (torch.randn_like(actions) * self.policy_noise).clamp(-self.noise_clip, self.noise_clip)
+        next_actions = (self.actor_target(next_states) + noise).clamp(-self.action_clip, 1)
+
+        target_q1 = self.critic_target1(next_states, next_actions)
+        target_q2 = self.critic_target2(next_states, next_actions)
+        target_q = torch.min(target_q1, target_q2)
+        target = rewards + (1 - dones) * self.gamma * target_q
+
+    # 更新 Q 网络
+    current_q1 = self.critic1(states, actions)
+    current_q2 = self.critic2(states, actions)
+    q1_loss = F.mse_loss(current_q1, target)
+    q2_loss = F.mse_loss(current_q2, target)
+
+    # 延迟策略更新
+    if self.update_actor:
+        policy_loss = -self.critic1(states, self.actor(states)).mean()
+        self.actor_optimizer.zero_grad()
+        policy_loss.backward()
+        self.actor_optimizer.step()
+```
+
+---
+
+## 核心要点
+
+- **双 Q 网络** 用 `min()` 防止过度估计传播
+- **延迟更新** 让 Q 值在策略变化前稳定
+- **目标噪声** 添加正则化，类似集成方法
+- **简单改动，巨大效果** 对连续控制任务

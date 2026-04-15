@@ -65,19 +65,94 @@ def flash_attention(Q, K, V, block_size=128):
 
 ---
 
-## Benefits
-
-| Aspect | Standard | FlashAttention |
-|--------|----------|----------------|
-| **Memory** | O(n²) | O(n) |
-| **Speed** | 1x | 2-4x |
-| **Accuracy** | Exact | Exact |
-| **Training** | Memory bottleneck | Feasible for long seq |
-
----
-
 ## FlashAttention-2
 
 - Better parallelism (split across sequence length)
 - Better work partitioning
 - ~1.5-2x faster than FA1
+
+---
+
+## FlashAttention-3
+
+FlashAttention-3 (2024) adds:
+
+| Feature | FA-2 | FA-3 |
+|---------|------|------|
+| **Speedup** | 2x vs standard | 1.5-2x vs FA-2 |
+| **Tensor parallelism** | Limited | Full support |
+| **Warp specialization** | ✗ | ✓ |
+| **FP8 support** | ✗ | ✓ |
+| **HBM usage** | Reduced | Minimal |
+
+```python
+# FA-3 requires Hopper architecture (H100)
+# Key optimizations:
+# 1. Asynchronous communication + computation overlap
+# 2. TMA (Tensor Memory Accelerator) for transfers
+# 3. Warp group specialization
+# 4. FP8 quantization support
+```
+
+---
+
+## Ring Attention
+
+Ring Attention (Liu et al., 2023) distributes attention across devices for very long sequences:
+
+```python
+def ring_attention(query, key, value, num_devices):
+    """
+    Each device holds a chunk of K, V
+    Process attention in a ring pattern
+    """
+    seq_len = query.shape[1]
+    chunk_size = seq_len // num_devices
+
+    # Each device has Q[i], K[i], V[i]
+    local_output = zeros_like(query)
+
+    for step in range(num_devices):
+        # Compute local attention
+        local_k = key[:, step * chunk_size:(step + 1) * chunk_size]
+        local_v = value[:, step * chunk_size:(step + 1) * chunk_size]
+
+        attn = flash_attention(query, local_k, local_v)
+        local_output += attn
+
+        # Pass K, V to next device
+        key = next_rank(key)
+        value = next_rank(value)
+
+    return local_output
+```
+
+**Use case:** Processing sequences of 100K+ tokens
+
+---
+
+## Comparison
+
+| Aspect | Standard | FlashAttn | FA-2 | FA-3 | Ring Attn |
+|--------|----------|-----------|------|------|-----------|
+| **Memory** | O(n²) | O(n) | O(n) | O(n) | O(n/dev) |
+| **Speed** | 1x | 2-4x | 4-8x | 8-16x | 1x per dev |
+| **Context** | Limited | Long | Longer | Longest | Very long |
+| **Hardware** | Any | Ampere+ | Ampere+ | Hopper | Distributed |
+
+---
+
+## Practical Usage
+
+```python
+# PyTorch >= 2.0 has FlashAttention built-in
+from torch.nn.functional import scaled_dot_product_attention
+
+output = scaled_dot_product_attention(
+    q, k, v,
+    attn_mask=None,
+    dropout_p=0.0,
+    is_causal=True,
+    scale=None  # Auto-computed
+)
+```

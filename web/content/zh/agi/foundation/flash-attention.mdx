@@ -73,9 +73,94 @@ def flash_attention(Q, K, V, block_size=128):
 
 ---
 
-## 变体版本
+## FlashAttention-2
 
-| 版本 | 改进 |
-|------|------|
-| FlashAttention-2 | 更好的并行性（沿序列维度切分）、更优的工作划分，比 FA1 快 1.5-2x |
-| FlashAttention-3 | 支持 FP8，进一步提升速度 |
+- 更好的并行性（沿序列维度切分）
+- 更优的工作划分
+- 比 FA1 快 1.5-2x
+
+---
+
+## FlashAttention-3
+
+FlashAttention-3 (2024) 新增：
+
+| 特性 | FA-2 | FA-3 |
+|------|------|------|
+| **加速比** | 2x vs 标准 | 1.5-2x vs FA-2 |
+| **张量并行** | 有限 | 完整支持 |
+| **Warp 特化** | ✗ | ✓ |
+| **FP8 支持** | ✗ | ✓ |
+| **HBM 使用** | 减少 | 最小化 |
+
+```python
+# FA-3 需要 Hopper 架构 (H100)
+# 关键优化:
+# 1. 异步通信 + 计算重叠
+# 2. TMA (Tensor Memory Accelerator) 传输
+# 3. Warp 组特化
+# 4. FP8 量化支持
+```
+
+---
+
+## Ring Attention
+
+Ring Attention (Liu et al., 2023) 将注意力分布到多个设备，用于超长序列：
+
+```python
+def ring_attention(query, key, value, num_devices):
+    """
+    每个设备持有 K, V 的一部分
+    以环形模式处理注意力
+    """
+    seq_len = query.shape[1]
+    chunk_size = seq_len // num_devices
+
+    # 每个设备有 Q[i], K[i], V[i]
+    local_output = zeros_like(query)
+
+    for step in range(num_devices):
+        # 计算局部注意力
+        local_k = key[:, step * chunk_size:(step + 1) * chunk_size]
+        local_v = value[:, step * chunk_size:(step + 1) * chunk_size]
+
+        attn = flash_attention(query, local_k, local_v)
+        local_output += attn
+
+        # 将 K, V 传递给下一个设备
+        key = next_rank(key)
+        value = next_rank(value)
+
+    return local_output
+```
+
+**使用场景:** 处理 100K+ token 的序列
+
+---
+
+## 对比
+
+| 方面 | 标准 | FlashAttn | FA-2 | FA-3 | Ring Attn |
+|------|------|-----------|------|------|-----------|
+| **内存** | O(n²) | O(n) | O(n) | O(n) | O(n/dev) |
+| **速度** | 1x | 2-4x | 4-8x | 8-16x | 每设备 1x |
+| **上下文** | 有限 | 长 | 更长 | 最长 | 非常长 |
+| **硬件** | 任意 | Ampere+ | Ampere+ | Hopper | 分布式 |
+
+---
+
+## 实际使用
+
+```python
+# PyTorch >= 2.0 内置 FlashAttention
+from torch.nn.functional import scaled_dot_product_attention
+
+output = scaled_dot_product_attention(
+    q, k, v,
+    attn_mask=None,
+    dropout_p=0.0,
+    is_causal=True,
+    scale=None  # 自动计算
+)
+```

@@ -1,0 +1,143 @@
+---
+title: Numerical Methods
+description: 'Numerical analysis for machine learning'
+---
+
+# Numerical Methods
+
+Essential numerical techniques for ML: gradient checking, optimization, integration.
+
+---
+
+## Gradient Checking
+
+```python
+def check_gradients(f, params, epsilon=1e-7, tol=1e-5):
+    """
+    Numerical gradient: f'(x) ≈ (f(x+ε) - f(x-ε)) / 2ε
+    """
+    num_grads = []
+    analytical_grads = []
+
+    for i, p in enumerate(params):
+        # Numerical gradient
+        plus_eps = f(params).item()
+        minus_eps = f(params).item()
+
+        p.data[i] += epsilon
+        plus_eps = f(params).item()
+        p.data[i] -= 2 * epsilon
+        minus_eps = f(params).item()
+        p.data[i] += epsilon  # restore
+
+        num_grad = (plus_eps - minus_eps) / (2 * epsilon)
+
+        # Check relative error
+        rel_error = abs(num_grad - analytical_grads[i]) / \
+                    max(abs(num_grad), abs(analytical_grads[i]), 1e-8)
+
+        if rel_error > tol:
+            print(f"Gradient mismatch at {i}: {rel_error}")
+```
+
+---
+
+## Numerical Integration
+
+```python
+from scipy import integrate
+import numpy as np
+
+# Trapezoidal rule
+def trapezoidal(f, a, b, n=1000):
+    x = np.linspace(a, b, n)
+    h = (b - a) / (n - 1)
+    return h * (0.5 * f(x[0]) + f(x[1:-1]).sum() + 0.5 * f(x[-1]))
+
+# Monte Carlo integration
+def monte_carlo_integral(f, bounds, n=10000):
+    dim = len(bounds)
+    volume = np.prod([b[1] - b[0] for b in bounds])
+
+    samples = np.random.uniform(
+        [b[0] for b in bounds],
+        [b[1] for b in bounds],
+        (n, dim)
+    )
+    return volume * f(samples).mean()
+
+# Adaptive quadrature (scipy)
+result, error = integrate.quad(f, a, b)
+```
+
+---
+
+## Root Finding
+
+```python
+from scipy.optimize import fsolve, brentq
+
+# Newton's method
+def newton(f, df, x0, tol=1e-6, max_iter=100):
+    x = x0
+    for _ in range(max_iter):
+        fx = f(x)
+        if abs(fx) < tol:
+            return x
+        x = x - fx / df(x)
+    return x
+
+# Brent's method (scipy)
+root = brentq(f, a, b)  # requires f(a) and f(b) have opposite signs
+
+# fsolve for systems
+def system(x):
+    return [x[0]**2 + x[1]**2 - 1, x[0] - x[1]]
+root = fsolve(system, [0.5, 0.5])
+```
+
+---
+
+## Matrix Operations
+
+```python
+# Solve linear system Ax = b
+x = torch.linalg.solve(A, b)  # Direct
+x = torch.linalg.gmres(A, b)  # Iterative for large matrices
+
+# Eigenvalue problems
+eigenvalues, eigenvectors = torch.linalg.eig(A)
+# For symmetric matrices (faster)
+eigenvalues, eigenvectors = torch.linalg.eigh(A)
+
+# SVD
+U, S, Vh = torch.linalg.svd(A)
+# Truncated SVD
+U_k, S_k, Vh_k = torch.linalg.svd(A, full_matrices=False)
+```
+
+---
+
+## Optimization
+
+```python
+from scipy.optimize import minimize
+
+# Gradient descent
+result = minimize(
+    fun=f,
+    x0=x0,
+    method='BFGS',
+    jac=grad_f,  # Optional gradient
+    options={'disp': True}
+)
+
+# Constrained optimization
+result = minimize(
+    fun=f,
+    x0=x0,
+    method='SLSQP',
+    constraints=constraints,
+    bounds=bounds
+)
+```

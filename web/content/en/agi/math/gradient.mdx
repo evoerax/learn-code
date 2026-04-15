@@ -1,0 +1,97 @@
+---
+title: Gradient Estimation
+description: 'Score function and pathwise gradient estimators'
+---
+
+# Gradient Estimation
+
+Techniques for estimating gradients of expectations, crucial for policy gradient methods.
+
+---
+
+## Problem Setup
+
+We want to compute:
+```
+∇_θ E[f(X; θ)] = ∇_θ ∫ f(x; θ) p(x; θ) dx
+```
+
+The distribution parameters θ affect both the samples and their probabilities.
+
+---
+
+## Score Function Estimator
+
+```python
+def score_function_gradient(f, p, theta, n_samples=100):
+    """
+    ∇_θ E[f(X)] = E[f(X) ∇_θ log p(X; θ)]
+    """
+    samples = p.sample(n_samples, theta)
+    log_probs = p.log_prob(samples, theta)
+
+    # Score function gradient
+    gradients = f(samples) * log_probs.grad(theta)
+
+    return gradients.mean()
+```
+
+---
+
+## REINFORCE
+
+```python
+def reinforce_loss(log_probs, rewards, baseline=None):
+    """
+    REINFORCE: ∇J = E[G_t ∇log π(a|s)]
+    """
+    # Compute returns
+    G = compute_returns(rewards)
+
+    # Baseline reduces variance
+    if baseline is not None:
+        G = G - baseline
+
+    # Policy gradient
+    loss = -(log_probs * G).sum()
+
+    return loss
+```
+
+---
+
+## Pathwise (Straight-Through) Estimator
+
+```python
+def pathwise_gradient(model, input, n_samples=1):
+    """
+    ∇_θ E[f(X; θ)] = E[∇_θ f(X; θ)]
+    Requires f to be differentiable
+    """
+    for _ in range(n_samples):
+        sample = model(input)
+        loss = f(sample)
+        loss.backward()
+```
+
+---
+
+## Variance Reduction
+
+| Technique | How | Effect |
+|-----------|-----|--------|
+| **Baseline** | Subtract V(s) from return | Reduces variance |
+| **Control variates** | Use correlated variable | Cancels noise |
+| **Importance sampling** | Weight by ratio | Corrects distribution |
+| ** antithetic variates** | Use negative samples | Halves variance |
+
+---
+
+## Comparison
+
+| Method | Requirements | Bias | Variance |
+|--------|--------------|------|----------|
+| **Score function** | Only needs log p | None | High |
+| **Pathwise** | f differentiable | None | Low |
+| **REINFORCE** | Policy differentiable | None | Medium-High |
+| **GVF** | Function approx | Some | Low |

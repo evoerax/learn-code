@@ -1,0 +1,137 @@
+---
+title: MCTS
+description: '用于规划的蒙特卡洛树搜索'
+---
+
+# MCTS
+
+MCTS (Monte Carlo Tree Search) 使用随机采样来寻找最优决策，在 AlphaGo 中闻名。
+
+---
+
+## 四个步骤
+
+```
+1. 选择 (Selection)    - 导航树选择最佳子节点 (UCB)
+2. 扩展 (Expansion)    - 添加新的子节点
+3. 模拟 (Simulation)   - 从新节点进行随机 rollout
+4. 回传 (Backprop)     - 向上更新统计信息
+```
+
+```python
+class MCTSNode:
+    def __init__(self, state, parent=None, action=None):
+        self.state = state
+        self.parent = parent
+        self.action = action
+        self.children = {}  # action -> MCTSNode
+        self.visit_count = 0
+        self.value_sum = 0.0
+
+    def is_fully_expanded(self):
+        return len(self.children) == len(self.state.legal_actions())
+
+    def best_child(self, c_param=1.4):
+        # UCB1: exploitation + exploration
+        def ucb(node):
+            if node.visit_count == 0:
+                return float('inf')
+            return node.value_sum / node.visit_count + \
+                   c_param * math.sqrt(math.log(self.visit_count) / node.visit_count)
+        return max(self.children.values(), key=ucb)
+```
+
+---
+
+## 完整算法
+
+```python
+def mcts(root, num_simulations=1000):
+    for _ in range(num_simulations):
+        node = root
+
+        # 1. 选择: 下降到叶子节点
+        while node.is_fully_expanded() and not node.is_terminal():
+            node = node.best_child()
+
+        # 2. 扩展: 如果非终止则添加子节点
+        if not node.is_terminal():
+            action = random.choice(node.untried_actions())
+            node = node.add_child(action)
+
+        # 3. 模拟: 随机 rollout
+        payoff = simulate_random(node.state)
+
+        # 4. 回传
+        while node is not None:
+            node.visit_count += 1
+            node.value_sum += payoff
+            node = node.parent
+
+    return root.best_child(policy='visit_count')
+```
+
+---
+
+## UCB (上置信界)
+
+```python
+def ucb(node, parent_visits, c=1.4):
+    """
+    UCB1 = Q(a) + c * sqrt(ln(N) / n)
+    其中:
+    - Q(a) = 开发项 (平均值)
+    - N = 父节点访问次数
+    - n = 子节点访问次数
+    - c = 探索常数
+    """
+    if node.visit_count == 0:
+        return float('inf')
+
+    exploitation = node.value_sum / node.visit_count
+    exploration = c * math.sqrt(math.log(parent_visits) / node.visit_count)
+
+    return exploitation + exploration
+```
+
+---
+
+## 变体
+
+| 变体 | 选择方式 | 适用场景 |
+|------|---------|----------|
+| **UCB1** | 标准 UCB | 游戏，简单领域 |
+| **PUCT** | 多项式 UCB | AlphaGo，深度 RL |
+| **RAVE** | 快速动作值 | 多臂老虎机 |
+| **MCTS-SPS** | 单玩家 | 单智能体规划 |
+
+---
+
+## AlphaGo 的增强
+
+| 增强 | 描述 |
+|------|------|
+| **策略网络** | 引导扩展 (而非均匀) |
+| **价值网络** | 评估位置 (而非 rollout) |
+| **TD 学习** | 从游戏结果更新 |
+| **虚拟损失** | 鼓励探索新节点 |
+
+---
+
+## 在 RL 中的应用
+
+| 应用 | MCTS 如何帮助 |
+|------|--------------|
+| **基于模型的 RL** | 使用学习模型规划 |
+| **游戏** | 决策 (象棋、围棋) |
+| **机器人** | 轨迹规划 |
+| **LLM** | 思维树推理 |
+
+---
+
+## 局限性
+
+- **计算昂贵** — 需要大量模拟
+- **领域知识有帮助** — rollout 策略质量很重要
+- **内存密集** — 树可能长得很大
+- **随机域** — 需要仔细处理

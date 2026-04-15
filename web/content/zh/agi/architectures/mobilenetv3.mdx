@@ -1,0 +1,126 @@
+---
+title: MobileNetV3
+description: '使用 NAS 和 h-swish 激活的高效移动端 CNN'
+---
+
+# MobileNetV3
+
+MobileNetV3 (Howard et al., 2019) 使用 **NAS** 和 **h-swish** 在移动设备上达到最先进的性能。
+
+---
+
+## 关键创新
+
+| 创新 | 描述 |
+|------|------|
+| **h-swish** | Hard-Swish: `h-swish(x) = x * relu6(x+3) / 6` |
+| **Squeeze-Excite** | 基于全局池化的通道注意力 |
+| **NAS** | 用于模块的网络架构搜索 |
+| **减少通道** | 早期层使用更少通道 |
+
+---
+
+## Hard-Swish 激活
+
+```python
+def h_swish(x):
+    return x * torch.relu6(x + 3) / 6
+
+# vs Swish: x * sigmoid(x)
+# h-swish 对硬件友好 (无需 sigmoid)
+```
+
+---
+
+## MobileNetV3 模块
+
+```python
+class MobileNetV3Block(nn.Module):
+    def __init__(self, in_channels, out_channels, exp_ratio=4, se=True, activation='hswish'):
+        super().__init__()
+        mid_channels = in_channels * exp_ratio
+        self.act = h_swish if activation == 'hswish' else nn.ReLU()
+
+        # 扩展
+        self.conv1 = nn.Conv2d(in_channels, mid_channels, 1)
+        self.bn1 = nn.BatchNorm2d(mid_channels)
+
+        # 深度可分离卷积
+        self.dwconv = nn.Conv2d(mid_channels, mid_channels, 3, padding=1, groups=mid_channels)
+        self.bn2 = nn.BatchNorm2d(mid_channels)
+
+        # Squeeze-Excite
+        self.se = SEBlock(mid_channels) if se else nn.Identity()
+
+        # 投影
+        self.conv2 = nn.Conv2d(mid_channels, out_channels, 1)
+        self.bn3 = nn.BatchNorm2d(out_channels)
+
+    def forward(self, x):
+        x = self.conv1(x)
+        x = self.bn1(x)
+        x = self.act(x)
+
+        x = self.dwconv(x)
+        x = self.bn2(x)
+        x = self.se(x)
+
+        x = self.conv2(x)
+        x = self.bn3(x)
+        return x
+```
+
+---
+
+## Squeeze-Excite
+
+```python
+class SEBlock(nn.Module):
+    def __init__(self, channels, reduction=4):
+        super().__init__()
+        self.pool = nn.AdaptiveAvgPool2d(1)
+        self.fc = nn.Sequential(
+            nn.Linear(channels, channels // reduction),
+            nn.ReLU(),
+            nn.Linear(channels // reduction, channels),
+            nn.Hardsigmoid()
+        )
+
+    def forward(self, x):
+        b, c, _, _ = x.size()
+        y = self.pool(x).view(b, c)
+        y = self.fc(y).view(b, c, 1, 1)
+        return x * y.expand_as(x)
+```
+
+---
+
+## 变体
+
+| 模型 | Top-1 | 参数量 | FLOPs | CPU (ms) |
+|------|-------|--------|-------|----------|
+| **MobileNetV3-S** | 67.7% | 2.5M | 56M | 15.8 |
+| **MobileNetV3-M** | 74.5% | 5.4M | 112M | 25.2 |
+| **MobileNetV3-L** | 77.6% | 7.5M | 155M | 38.0 |
+| **MobileNetV3-L** (stride 2) | 79.0% | 7.5M | 217M | 47.0 |
+
+---
+
+## vs MobileNetV2
+
+| 方面 | V2 | V3 |
+|------|----|----|
+| **激活函数** | ReLU6 | h-swish |
+| **SE** | ✗ | ✓ |
+| **最后阶段** | 完整 | 精简 |
+| **速度** | 快 | 更快 |
+| **精度** | 基准 | +2-3% |
+
+---
+
+## 核心要点
+
+- **h-swish** 是 swish 的硬件友好近似
+- **Squeeze-Excite** 高效添加通道注意力
+- **NAS 设计** 模块获得最佳移动性能
+- **精简最后阶段** 节省计算且不损失精度

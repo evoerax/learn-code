@@ -1,0 +1,104 @@
+---
+title: Soft Learning
+description: '最大熵强化学习和软策略梯度'
+---
+
+# 软学习
+
+软学习最大化期望回报加上熵: J(π) = E[R + α·H(π)]
+
+---
+
+## 最大熵目标
+
+```python
+def soft_q_loss(q_values, next_q_values, rewards, alpha=0.1):
+    """
+    J(π) = E[Q(s,a) + α·H(π)]
+    其中 H(π) = -log π(a|s)
+
+    等价于: J(π) = E[Q(s,a) - α·log π(a|s)]
+    """
+    # 带熵奖励的标准 SAC 损失
+    next_log_probs = next_q_values - alpha * torch.log_softmax(q_values, dim=-1)
+    next_values = next_q_values - alpha * next_log_probs
+
+    target = rewards + gamma * next_values
+    return F.mse_loss(q_values, target)
+```
+
+---
+
+## 软 Q 学习
+
+```python
+class SoftQLearning:
+    def __init__(self, q_network, v_network, alpha=0.1):
+        self.q = q_network
+        self.v = v_network
+        self.alpha = alpha
+
+    def soft_q_update(self, states, actions, rewards, next_states, dones):
+        # V(s) = α * log Σ exp(Q(s,a)/α)
+        with torch.no_grad():
+            next_v = self.alpha * torch.logsumexp(
+                self.q(next_states) / self.alpha, dim=-1
+            )
+
+        target = rewards + gamma * next_v * (1 - dones)
+        q_values = self.q(states).gather(1, actions.unsqueeze(1)).squeeze()
+
+        q_loss = F.mse_loss(q_values, target)
+
+        # 更新 Q
+        q_loss.backward()
+        self.q_optimizer.step()
+
+        # 软价值更新
+        new_v = self.alpha * torch.logsumexp(
+            self.q(states) / self.alpha, dim=-1
+        )
+        v_loss = F.mse_loss(self.v(states).squeeze(), new_v)
+        v_loss.backward()
+        self.v_optimizer.step()
+```
+
+---
+
+## 熵温度
+
+```python
+def automatic_entropy_tuning(alpha, target_entropy, q_network, states):
+    """
+    自适应调整熵系数以达到目标熵
+    """
+    with torch.no_grad():
+        log_pi = torch.log_softmax(q_network(states), dim=-1)
+        current_entropy = -(log_pi * log_pi.exp()).sum(dim=-1).mean()
+
+    alpha_loss = (alpha * (current_entropy - target_entropy)).mean()
+
+    return alpha_loss, -current_entropy.item()
+```
+
+---
+
+## 比较
+
+| 算法 | 目标 | 温度 |
+|------|------|------|
+| **标准 RL** | E[R] | 无 |
+| **最大熵** | E[R + α·H(π)] | 固定 α |
+| **SAC** | E[R + α·H(π)] | 自适应 |
+| **SQL** | E[-α·log Z(s)] | 自适应 |
+
+---
+
+## 软学习的优势
+
+| 优势 | 原因 |
+|------|------|
+| **探索** | 熵鼓励多样性 |
+| **鲁棒性** | 保留多个模式 |
+| **收敛** | 策略不会崩溃 |
+| **迁移** | 技能不互相干扰 |

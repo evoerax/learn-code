@@ -1,0 +1,97 @@
+---
+title: Gradient Estimation
+description: '得分函数和路径梯度估计器'
+---
+
+# 梯度估计
+
+估计期望梯度的技术，对策略梯度方法至关重要。
+
+---
+
+## 问题设定
+
+我们想要计算：
+```
+∇_θ E[f(X; θ)] = ∇_θ ∫ f(x; θ) p(x; θ) dx
+```
+
+分布参数 θ 同时影响样本和它们的概率。
+
+---
+
+## 得分函数估计器
+
+```python
+def score_function_gradient(f, p, theta, n_samples=100):
+    """
+    ∇_θ E[f(X)] = E[f(X) ∇_θ log p(X; θ)]
+    """
+    samples = p.sample(n_samples, theta)
+    log_probs = p.log_prob(samples, theta)
+
+    # 得分函数梯度
+    gradients = f(samples) * log_probs.grad(theta)
+
+    return gradients.mean()
+```
+
+---
+
+## REINFORCE
+
+```python
+def reinforce_loss(log_probs, rewards, baseline=None):
+    """
+    REINFORCE: ∇J = E[G_t ∇log π(a|s)]
+    """
+    # 计算回报
+    G = compute_returns(rewards)
+
+    # 基线减少方差
+    if baseline is not None:
+        G = G - baseline
+
+    # 策略梯度
+    loss = -(log_probs * G).sum()
+
+    return loss
+```
+
+---
+
+## 路径（直通）估计器
+
+```python
+def pathwise_gradient(model, input, n_samples=1):
+    """
+    ∇_θ E[f(X; θ)] = E[∇_θ f(X; θ)]
+    需要 f 可微分
+    """
+    for _ in range(n_samples):
+        sample = model(input)
+        loss = f(sample)
+        loss.backward()
+```
+
+---
+
+## 方差减少技术
+
+| 技术 | 方法 | 效果 |
+|------|------|------|
+| **基线** | 从回报中减去 V(s) | 减少方差 |
+| **控制变量** | 使用相关变量 | 消除噪声 |
+| **重要性采样** | 按比例加权 | 修正分布 |
+| **对偶变量** | 使用负样本 | 方差减半 |
+
+---
+
+## 比较
+
+| 方法 | 要求 | 偏差 | 方差 |
+|------|------|------|------|
+| **得分函数** | 只需 log p | 无 | 高 |
+| **路径方法** | f 可微分 | 无 | 低 |
+| **REINFORCE** | 策略可微分 | 无 | 中-高 |
+| **GVF** | 函数近似 | 一些 | 低 |

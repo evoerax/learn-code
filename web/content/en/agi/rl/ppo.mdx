@@ -1,11 +1,26 @@
 ---
-title: PPO Proximal Policy Optimization
-description: 'Clipped policy updates for stable RL'
+title: PPO
+description: 'Proximal Policy Optimization in depth'
 ---
 
-# PPO
+# PPO Deep Dive
 
-PPO (Schulman et al., 2017) constrains policy updates to prevent destructively large changes.
+PPO (Schulman et al., 2017) is the most widely used RL algorithm due to its simplicity, stability, and broad applicability.
+
+---
+
+## The Problem PPO Solves
+
+```
+Policy gradient methods:  L(θ) = ∇_θ E[∑ r_t]
+                         Problem: Large policy changes can destabilize
+
+TRPO:                     max L(θ) s.t. KL(π_θ || π_θ_old) ≤ δ
+                         Problem: Complex constraint optimization
+
+PPO:                      L(θ) = min(L_CLIP(θ), L_KL(θ))
+                         Solution: Clipped surrogate objective
+```
 
 ---
 
@@ -14,62 +29,144 @@ PPO (Schulman et al., 2017) constrains policy updates to prevent destructively l
 ```python
 def ppo_loss(old_log_probs, new_log_probs, advantages, clip_eps=0.2):
     """
-    PPO's key innovation: clip the probability ratio
+    ratio = π_θ(a|s) / π_θ_old(a|s)
+
+    Without clip:     L = ratio * A
+                      If ratio=5 and A>0, huge policy change!
+
+    With clip:        L = min(ratio * A, clip(ratio, 1-ε, 1+ε) * A)
+                      When A>0 and ratio>1+ε, gradient → 0
+                      When A<0 and ratio<1-ε, gradient → 0
     """
     ratio = torch.exp(new_log_probs - old_log_probs)
-    
-    # Clipped objective
+
+    # Clipped objective prevents destructive updates
     clipped = torch.clamp(ratio, 1 - clip_eps, 1 + clip_eps)
-    
-    # Take minimum to prevent large updates
-    loss = -torch.min(
-        ratio * advantages,
-        clipped * advantages
-    )
-    
+
+    loss = -torch.min(ratio * advantages, clipped * advantages)
     return loss.mean()
 ```
 
 ---
 
-## Complete Algorithm
+## Generalized Advantage Estimation (GAE)
 
 ```python
-def ppo(env, policy, value_net, num_steps=2048, ppo_epochs=10, 
-        clip_eps=0.2, gamma=0.99, lambda_=0.95):
-    
-    batch = collect_trajectories(env, policy, num_steps)
-    
-    for _ in range(ppo_epochs):
-        # Compute advantages (GAE)
-        advantages = compute_gae(batch.rewards, batch.values, 
-                                batch.next_values, gamma, lambda_)
-        
-        # PPO update
-        for _ in range(num_steps // mini_batch_size):
-            indices = torch.randint(0, num_steps, (mini_batch_size,))
-            
-            new_log_probs = policy.get_log_probs(batch.states[indices], 
-                                                batch.actions[indices])
-            
-            loss = ppo_loss(batch.old_log_probs[indices],
-                          new_log_probs,
-                          advantages[indices])
-            
-            optimizer.step()
+def gae(rewards, values, next_values, gamma=0.99, lambda_=0.95):
+    """
+    GAE balances bias and variance:
+    - λ=0: High bias, low variance (TD(0))
+    - λ=1: Low bias, high variance (Monte Carlo)
+    """
+    advantages = []
+    gae = 0
+
+    for t in reversed(range(len(rewards))):
+        delta = rewards[t] + gamma * next_values[t] - values[t]
+        gae = delta + gamma * lambda_ * gae
+        advantages.insert(0, gae)
+
+    return torch.tensor(advantages)
 ```
 
 ---
 
-## Why It Works
+## Complete PPO Algorithm
 
+```python
+class PPO:
+    def __init__(self, env, policy, value_net, ppo_epochs=10,
+                 num_steps=2048, mini_batch=64, clip_eps=0.2,
+                 gamma=0.99, lambda_=0.95):
+        self.policy = policy
+        self.value_net = value_net
+        self.env = env
+        self.ppo_epochs = ppo_epochs
+        self.num_steps = num_steps
+        self.mini_batch = mini_batch
+        self.clip_eps = clip_eps
+        self.gamma = gamma
+        self.lambda_ = lambda_
+
+    def train(self):
+        # Collect trajectories
+        batch = self.collect_trajectories()
+
+        # Compute advantages with GAE
+        advantages = gae(batch.rewards, batch.values, batch.next_values,
+                        self.gamma, self.lambda_)
+        returns = advantages + batch.values
+
+        # Normalize advantages
+        advantages = (advantages - advantages.mean()) / (advantages.std() + 1e-8)
+
+        # PPO update
+        for _ in range(self.ppo_epochs):
+            indices = torch.randperm(len(batch.states))
+
+            for start in range(0, len(batch.states), self.mini_batch):
+                end = start + self.mini_batch
+                idx = indices[start:end]
+
+                # Get log probs for current policy
+                new_log_probs = self.policy.get_log_probs(
+                    batch.states[idx], batch.actions[idx])
+
+                # PPO loss
+                loss = ppo_loss(
+                    batch.old_log_probs[idx],
+                    new_log_probs,
+                    advantages[idx],
+                    self.clip_eps
+                )
+
+                # Value loss
+                value_pred = self.value_net(batch.states[idx])
+                value_loss = F.mse_loss(value_pred.squeeze(), returns[idx])
+
+                # Total loss
+                total_loss = loss + 0.5 * value_loss - 0.01 * entropy_bonus
+
+                self.optimizer.zero_grad()
+                total_loss.backward()
+                self.optimizer.step()
 ```
-Without clipping:      With clipping:
-                      
-L(θ) = r(θ) * A       L(θ) = min(r(θ), clip(r(θ), 1-ε, 1+ε)) * A
 
-r(θ) = π_new/π_old
+---
 
-If r(θ) becomes too large (>1+ε), gradient → 0
-This prevents destructive updates!
+## Key Hyperparameters
+
+| Parameter | Typical | Effect |
+|-----------|---------|--------|
+| **Clip ε** | 0.1-0.2 | Controls policy change |
+| **GAE λ** | 0.95-0.99 | Bias-variance tradeoff |
+| **PPO epochs** | 4-10 | How many times to use each batch |
+| **Entropy coeff** | 0.0-0.01 | Exploration bonus |
+| **Value coeff** | 0.5-1.0 | Value function weight |
+
+---
+
+## Adaptive KL Penalty (PPO2)
+
+```python
+def ppo2_loss(old_log_probs, new_log_probs, advantages, kl_target=0.01):
+    # Adaptive KL penalty instead of clipping
+    ratio = torch.exp(new_log_probs - old_log_probs)
+    kl = torch.exp(old_log_probs) * (old_log_probs - new_log_probs)
+
+    # Adjust penalty coefficient based on KL
+    kl_penalty = adaptive_kl_coef * kl.mean()
+
+    return -(ratio * advantages).mean() + kl_penalty
 ```
+
+---
+
+## Common Issues & Fixes
+
+| Issue | Cause | Fix |
+|-------|-------|-----|
+| **Loss goes to 0** | Clipping too aggressive | Reduce ε to 0.1 |
+| **Exploding loss** | Value function poor | Increase value coeff |
+| **Policy collapses** | Too high LR | Reduce LR, increase ε |
+| **High variance** | Not enough epochs | More ppo_epochs |

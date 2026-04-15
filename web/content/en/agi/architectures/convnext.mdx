@@ -1,0 +1,96 @@
+---
+title: ConvNeXt
+description: 'A ConvNet that closes the gap with transformers'
+---
+
+# ConvNeXt
+
+ConvNeXt (Liu et al., 2022) modernized plain CNN by incorporating design elements from vision transformers, achieving comparable performance while staying purely convolutional.
+
+---
+
+## Core Design Principles
+
+ConvNeXt updates ResNet through modern techniques:
+
+| Principle | Traditional CNN | ConvNeXt |
+|-----------|-----------------|----------|
+| **Macro design** | Stage ratios 1:1:1:1 | Swin-T ratios (1:1:3:1) |
+| **Depthwise conv** | Standard conv | 3x3 depthwise conv |
+| **Activation** | ReLU | GELU |
+| **Normalization** | BatchNorm | LayerNorm |
+| **FFN equivalent** | conv 1x1 → conv 1x1 | inverted bottleneck |
+
+---
+
+## Inverted Bottleneck
+
+```python
+class ConvNeXtBlock(nn.Module):
+    def __init__(self, dim, drop_path=0.):
+        super().__init__()
+        # Like MobileNet inverted bottleneck
+        self.dwconv = nn.Conv2d(dim, dim, 7, padding=3, groups=dim)  # depthwise
+        self.norm = nn.LayerNorm(dim, eps=1e-6)
+        self.pwconv1 = nn.Linear(dim, 4 * dim)  # expand
+        self.act = nn.GELU()
+        self.pwconv2 = nn.Linear(4 * dim, dim)  # contract
+
+    def forward(self, x):
+        input = x
+        x = self.dwconv(x)
+        x = x.permute(0, 2, 3, 1)  # NCHW → NHWC
+        x = self.norm(x)
+        x = self.pwconv1(x)
+        x = self.act(x)
+        x = self.pwconv2(x)
+        x = x.permute(0, 3, 1, 2)  # NHWC → NCHW
+        return x + input
+```
+
+---
+
+## Architecture Variants
+
+| Model | Layers | Hidden Dim | FLOPs |
+|-------|--------|-----------|-------|
+| **ConvNeXt-T** | [3,3,9,3] | 96 | 4.5G |
+| **ConvNeXt-S** | [3,3,9,3] | 128 | 8.7G |
+| **ConvNeXt-B** | [3,3,27,3] | 128 | 15.6G |
+| **ConvNeXt-L** | [3,3,27,3] | 192 | 24.9G |
+| **ConvNeXt-XL** | [3,3,27,3] | 384 | 39.8G |
+
+---
+
+## vs Vision Transformers
+
+| Aspect | ConvNeXt | Swin Transformer |
+|--------|----------|------------------|
+| **Architecture** | Pure Conv | Transformer |
+| **Inductive bias** | Strong (locality) | Weak |
+| **Training** | Less data needed | Large datasets |
+| **Inference speed** | Fast (no attention) | Slower |
+| **Fine-tuning** | Easier | Sensitive to scale |
+
+---
+
+## Performance (ImageNet)
+
+| Model | Top-1 | Params | FLOPs |
+|-------|-------|--------|-------|
+| Swin-T | 81.3% | 28M | 4.5G |
+| **ConvNeXt-T** | 82.1% | 28M | 4.5G |
+| Swin-S | 83.0% | 50M | 8.7G |
+| **ConvNeXt-S** | 83.1% | 50M | 8.7G |
+| Swin-B | 83.9% | 88M | 15.9G |
+| **ConvNeXt-B** | 83.8% | 89M | 15.6G |
+
+---
+
+## Key Takeaways
+
+- **CNN can match transformers** by adopting modern design choices
+- **Depthwise conv + inverted bottleneck** from MobileNet concept
+- **LayerNorm** instead of BatchNorm in final stages
+- **GELU** activation like transformers
+- **Pure convolution** means simpler deployment and faster inference

@@ -1,61 +1,144 @@
 ---
-title: DPO 直接偏好优化
-description: 'Direct Preference Optimization'
+title: DPO
+description: '直接偏好优化用于对齐'
 ---
 
 # DPO 直接偏好优化
 
-绕过 RLHF 的 PPO 阶段。
+DPO (Rafailov et al., 2023) 可以在不使用强化学习的情况下对齐语言模型。
 
 ---
 
-## DPO Loss
+## RLHF 的问题
 
 ```python
-def dpo_loss(model, ref_model, chosen, rejected, beta=0.1):
-    # 策略概率
-    pi_chosen = model(chosen).log_prob()
-    pi_rejected = model(rejected).log_prob()
-    
-    # 参考模型概率
-    ref_chosen = ref_model(chosen).log_prob()
-    ref_rejected = ref_model(rejected).log_prob()
-    
-    # log 比率
-    log_ratio_chosen = (pi_chosen - ref_chosen).sum(-1)
-    log_ratio_rejected = (pi_rejected - ref_rejected).sum(-1)
-    
-    # DPO loss
-    logits = log_ratio_chosen - log_ratio_rejected
-    loss = -F.logsigmoid(logits / beta).mean()
-    
+# RLHF 需要:
+# 1. 从人类偏好训练奖励模型
+# 2. 使用 PPO 通过奖励微调策略
+
+# DPO 简化了这一过程:
+# - 直接对策略使用偏好损失
+# - 无需显式奖励模型
+# - 无需 PPO
+```
+
+---
+
+## DPO 损失
+
+```python
+def dpo_loss(policy_logps, ref_logps, chosen_rewards, rejected_rewards, beta=0.1):
+    """
+    DPO 直接针对偏好数据优化
+
+    policy_logps:    log π(y|x) 对于 chosen/rejected
+    ref_logps:       log π_ref(y|x) 对于 chosen/rejected
+    beta:            KL 项的温度
+    """
+    # 计算对数比率
+    chosen_log_ratio = policy_logps[0] - ref_logps[0]
+    rejected_log_ratio = policy_logps[1] - ref_logps[1]
+
+    # 策略对数比率就是学到的"奖励"
+    chosen_rewards = beta * chosen_log_ratio
+    rejected_rewards = beta * rejected_log_ratio
+
+    # Bradley-Terry 偏好损失
+    reward_diff = chosen_rewards - rejected_rewards
+    loss = -F.logsigmoid(reward_diff).mean()
+
     return loss
+```
+
+---
+
+## 完整训练
+
+```python
+class DPO:
+    def __init__(self, model, ref_model, beta=0.1):
+        self.model = model
+        self.ref_model = ref_model
+        self.beta = beta
+
+    def train(self, preference_data):
+        """
+        preference_data: [{
+            'prompt': str,
+            'chosen': str,
+            'rejected': str
+        }, ...]
+        """
+        # 计算策略下的对数概率
+        chosen_logps = self.get_log_probs(prompt, chosen)
+        rejected_logps = self.get_log_probs(prompt, rejected)
+
+        # 计算参考模型下的对数概率 (冻结)
+        with torch.no_grad():
+            ref_chosen_logps = self.ref_model.get_log_probs(prompt, chosen)
+            ref_rejected_logps = self.ref_model.get_log_probs(prompt, rejected)
+
+        # DPO 损失
+        loss = dpo_loss(
+            [chosen_logps, rejected_logps],
+            [ref_chosen_logps, ref_rejected_logps],
+            None, None, self.beta
+        )
+
+        loss.backward()
+        self.optimizer.step()
+        self.optimizer.zero_grad()
+
+        return loss.item()
 ```
 
 ---
 
 ## vs RLHF
 
-| 阶段 | RLHF | DPO |
+| 方面 | RLHF | DPO |
 |------|------|-----|
-| 阶段数 | 3 | 2 |
-| 模型数 | 4 | 2 |
-| 训练时间 | 天 | 小时 |
-| 稳定性 | 敏感 | 稳定 |
+| **奖励模型** | 显式, 单独训练 | 隐式在策略中 |
+| **RL 算法** | 带 KL 惩罚的 PPO | 直接偏好损失 |
+| **复杂度** | 3 阶段流程 | 单阶段 |
+| **稳定性** | 可能不稳定 | 更稳定 |
+| **内存** | 需要奖励模型 | 单模型 |
+| **样本** | 需要偏好数据 | 与 RLHF 相同 |
 
 ---
 
-## 优势
+## DPO 为什么有效
 
-- 无需 PPO 强化学习
-- 不需要单独 reward model
-- 训练更简单
-- 效果与 RLHF 相当
+```python
+# DPO 重参数化了奖励:
+# 不是学习 r(x,y)，而是学习 π(y|x)
+
+# 偏好概率 (Bradley-Terry):
+# P(prefer y1 > y2) = σ(r(x,y1) - r(x,y2))
+
+# DPO 梯度:
+# ∇θ log P(y_w > y_l | x, πθ) ∝ (1 - P(y_w > y_l)) ∇θ log πθ(y|x)
+
+# 这等价于:
+# - 增加被偏好响应的对数概率
+# - 减少被拒绝响应的对数概率
+# - 通过 KL 正则化保持接近参考模型
+```
 
 ---
 
-## 适用场景
+## 关键超参数
 
-- 一般对齐任务
-- 资源有限
-- 需要快速迭代
+| 参数 | 典型值 | 效果 |
+|------|--------|------|
+| **β (温度)** | 0.1-0.3 | 控制 KL 强度 |
+| **学习率** | 1e-6 到 1e-5 | 与 SFT 相同 |
+| **参考模型** | SFT 模型 | 冻结, KL 锚点 |
+
+---
+
+## 局限性
+
+- **需要高质量偏好** — 输入垃圾，输出垃圾
+- **探索较少** — 更新方法，技巧少
+- **对 β 敏感** — 太高 = 忽略偏好, 太低 = 漂移

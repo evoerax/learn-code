@@ -1,0 +1,138 @@
+---
+title: ORPO
+description: 'Odds Ratio Preference Optimization'
+---
+
+# ORPO
+
+ORPO (Hong et al., 2024) combines SFT and preference alignment in a single loss without reference model.
+
+---
+
+## Core Idea
+
+```python
+# Previous methods (DPO, RLHF): Two-phase or need reference
+# ORPO: Single loss, no reference needed
+
+# ORPO Loss = SFT loss + Odds Ratio penalty
+# L = L_SFT + λ * L_OR
+```
+
+---
+
+## Odds Ratio
+
+```python
+def compute_odds(log_prob):
+    """Odds = P / (1 - P)"""
+    prob = torch.exp(log_prob)
+    return prob / (1 - prob + 1e-8)
+
+def odds_ratio_loss(chosen_logps, rejected_logps, lambda_=0.5):
+    """
+    OR penalty encourages rejecting low-probability responses
+    while SFT loss encourages generating good responses
+    """
+    # Log odds ratio
+    chosen_odds = compute_odds(chosen_logps.sum(-1))
+    rejected_odds = compute_odds(rejected_logps.sum(-1))
+
+    # Odds ratio penalty
+    odds_ratio = (chosen_odds / (rejected_odds + 1e-8)).log()
+
+    return -odds_ratio.mean()
+```
+
+---
+
+## Complete ORPO Loss
+
+```python
+def orpo_loss(model, chosen_ids, rejected_ids, lambda_=0.5):
+    """
+    Single unified loss combining SFT and preference alignment
+    """
+    # SFT loss on chosen responses
+    chosen_logits = model(chosen_ids).logits
+    sft_loss = F.cross_entropy(
+        chosen_logits[:, :-1].reshape(-1, chosen_logits.size(-1)),
+        chosen_ids[:, 1:].reshape(-1)
+    )
+
+    # Odds ratio penalty
+    chosen_logps = model.get_log_probs(chosen_ids)
+    rejected_logps = model.get_log_probs(rejected_ids)
+    or_loss = odds_ratio_loss(chosen_logps, rejected_logps)
+
+    # Combined loss
+    return sft_loss + lambda_ * or_loss
+```
+
+---
+
+## vs Other Methods
+
+| Aspect | SFT → DPO | DPO | ORPO |
+|--------|-----------|-----|------|
+| **Phases** | 2 | 1 | 1 |
+| **Reference** | Needed | Needed | Not needed |
+| **Loss** | CE + DPO | DPO only | SFT + OR |
+| **Training time** | Longest | Medium | Shortest |
+| **Simplicity** | Complex | Medium | Simple |
+
+---
+
+## Why ORPO Works
+
+```python
+# The odds ratio directly measures preference:
+# odds_ratio > 1: chosen is more likely than rejected
+# odds_ratio < 1: rejected is more likely
+
+# By penalizing low odds ratios, we:
+# 1. Directly increase P(chosen) relative to P(rejected)
+# 2. Without needing a reference model for KL
+```
+
+---
+
+## Implementation
+
+```python
+class ORPO:
+    def __init__(self, model, lambda_=0.5):
+        self.model = model
+        self.lambda_ = lambda_
+
+    def train_step(self, batch):
+        chosen_ids = batch['chosen_ids']
+        rejected_ids = batch['rejected_ids']
+
+        # Compute ORPO loss
+        loss = orpo_loss(
+            self.model,
+            chosen_ids,
+            rejected_ids,
+            self.lambda_
+        )
+
+        loss.backward()
+        self.optimizer.step()
+        self.optimizer.zero_grad()
+
+        return {
+            'total_loss': loss.item(),
+            'sft_loss': sft_loss.item(),
+            'or_loss': or_loss.item()
+        }
+```
+
+---
+
+## Key Benefits
+
+- **Single loss** — no switching between SFT and alignment
+- **No reference model** — memory efficient
+- **Better than sequential SFT → DPO** — avoids mode collapse
+- **Simple implementation** — straightforward gradient computation

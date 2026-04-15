@@ -1,0 +1,107 @@
+---
+title: RND
+description: '随机网络蒸馏用于探索'
+---
+
+# RND
+
+RND (Burda et al., 2019) 使用随机初始化网络预测误差作为内在奖励信号来驱动探索。
+
+---
+
+## 核心思想
+
+```python
+class RND:
+    def __init__(self, state_dim):
+        # 固定的随机目标网络
+        self.target = nn.Sequential(
+            nn.Linear(state_dim, 64),
+            nn.ReLU(),
+            nn.Linear(64, 64)
+        )
+        # 预测器网络 (训练来预测目标)
+        self.predictor = nn.Sequential(
+            nn.Linear(state_dim, 64),
+            nn.ReLU(),
+            nn.Linear(64, 64)
+        )
+
+    def intrinsic_reward(self, state):
+        target_out = self.target(state)
+        pred_out = self.predictor(state)
+        return F.mse_loss(pred_out, target_out, reduction='none').mean(-1)
+```
+
+---
+
+## 为什么有效
+
+| 特性 | 解释 |
+|------|------|
+| **新颖性信号** | 新颖状态 → 更高预测误差 |
+| **平稳目标** | 随机网络不变化 → 稳定信号 |
+| **简单** | 两个网络之间的 MSE |
+| **有效** | 在稀疏奖励任务中表现良好 |
+
+---
+
+## 算法
+
+```python
+def rnd_ppo(env, num_steps=2048):
+    rnd = RND(state_dim)
+
+    for episode in range(num_episodes):
+        batch = collect_trajectories(env, policy, num_steps)
+
+        # 计算内在奖励
+        intrinsic_rewards = []
+        for state in batch.states:
+            intr_r = rnd.intrinsic_reward(state)
+            intrinsic_rewards.append(intr_r)
+
+        # 与外在奖励结合
+        combined_rewards = batch.rewards + 0.5 * np.array(intrinsic_rewards)
+
+        # 更新 RND 预测器
+        for state in batch.states:
+            target_out = rnd.target(state).detach()
+            pred_out = rnd.predictor(state)
+            rnd_loss = F.mse_loss(pred_out, target_out)
+            rnd_optimizer.zero_grad()
+            rnd_loss.backward()
+            rnd_optimizer.step()
+
+        # 使用组合奖励的标准 PPO 更新
+        ppo_update(batch, combined_rewards)
+```
+
+---
+
+## 超参数
+
+| 参数 | 典型值 | 效果 |
+|------|--------|------|
+| **内在系数** | 0.5-2.0 | 平衡探索与任务 |
+| **奖励归一化** | 是 | 稳定训练 |
+| **预测器更新频率** | 每步 | 稳定信号 |
+
+---
+
+## vs 其他探索方法
+
+| 方法 | 思路 | 优点 | 缺点 |
+|------|------|------|------|
+| **ε-greedy** | 随机动作 | 简单 | 低效 |
+| **UCB** | 不确定性的乐观 | 有原则 | 需要表格化 |
+| **熵正则** | 最大化策略熵 | 梯度友好 | 信号弱 |
+| **RND** | 通过预测误差衡量新颖性 | 像素级可扩展 | 需要归一化 |
+
+---
+
+## 应用场景
+
+- **Montezuma's Revenge** (稀疏奖励)
+- **Pitfall** (长视野探索)
+- **通用视频游戏**

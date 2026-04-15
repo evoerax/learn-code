@@ -1,0 +1,110 @@
+---
+title: Information Theory
+description: '熵、互信息和信道容量'
+---
+
+# 信息论
+
+信息论为理解学习、压缩和通信提供了数学基础。
+
+---
+
+## 核心定义
+
+### 熵
+
+```python
+def entropy(p):
+    """H(p) = -Σ p(x) log p(x)"""
+    p = torch.clamp(p, min=1e-8)
+    return -torch.sum(p * torch.log(p))
+```
+
+### 交叉熵
+
+```python
+def cross_entropy(p, q):
+    """H(p, q) = -Σ p(x) log q(x)"""
+    p = torch.clamp(p, min=1e-8)
+    q = torch.clamp(q, min=1e-8)
+    return -torch.sum(p * torch.log(q))
+```
+
+### KL 散度
+
+```python
+def kl_divergence(p, q):
+    """KL(p||q) = H(p,q) - H(p)"""
+    p = torch.clamp(p, min=1e-8)
+    q = torch.clamp(q, min=1e-8)
+    return torch.sum(p * (torch.log(p) - torch.log(q)))
+```
+
+---
+
+## 关系
+
+```
+交叉熵 = 熵 + KL 散度
+
+H(p, q) = H(p) + KL(p||q)
+
+- H(p, q) ≥ H(p)
+- KL(p||q) ≥ 0 (Gibbs 不等式)
+```
+
+---
+
+## 互信息
+
+```python
+def mutual_information(joint_p, margin_p):
+    """I(X;Y) = H(X) + H(Y) - H(X,Y)"""
+    return entropy(margin_p[0]) + entropy(margin_p[1]) - entropy(joint_p)
+
+# 另一种方式: I(X;Y) = KL(p(x,y) || p(x)p(y))
+def mutual_information_kl(p_xy, p_x, p_y):
+    p_joint = p_xy.unsqueeze(-1) * p_y.unsqueeze(0)
+    p_product = p_x.unsqueeze(-1) * p_y.unsqueeze(0)
+    return kl_divergence(p_joint, p_product)
+```
+
+---
+
+## 信道容量
+
+```python
+def channel_capacity(channel_matrix):
+    """
+    channel_matrix: P(y|x) 转移概率
+    Capacity = max_{p(x)} I(X;Y)
+    """
+    # 对于二元对称信道:
+    # C = 1 - H(p) 其中 p 是翻转概率
+    pass
+```
+
+---
+
+## 关键公式
+
+| 量 | 公式 | 用途 |
+|------|------|------|
+| **熵** | H(X) = -Σ p log p | 衡量不确定性 |
+| **交叉熵** | H(P,Q) = -Σ P log Q | 分类损失 |
+| **KL 散度** | KL(P\|\|Q) | 分布匹配 |
+| **互信息** | I(X;Y) = H(X) - H(X\|Y) | 依赖性度量 |
+| **信道容量** | C = max_{P} I(X;Y) | 通信极限 |
+
+---
+
+## 在机器学习中的应用
+
+| 应用 | 信息论作用 |
+|------|----------|
+| **分类** | 交叉熵 = softmax 损失 |
+| **VAE** | ELBO = log p(x) - KL(q\|\|p) |
+| **GAN** | 最小化生成分布与真实分布的 KL |
+| **RL** | 最大熵 RL，信息增益 |
+| **压缩** | Huffman 编码，算术编码 |
+| **特征选择** | 最大互信息 |
