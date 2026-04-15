@@ -14,7 +14,7 @@ LoRA (Hu et al., 2021) freezes pretrained weights and adds small trainable rank 
 ```
 Full fine-tuning:     θ_new = θ_pretrained + Δθ  (all parameters)
 
-LoRA:                 Δθ = BA where B∈R^{d×r}, A∈R^{r×k}, rank r << min(d,k)
+LoRA:                 Δθ = BA where B∈R^{d×r}, A∈R^{r×k}, rank r ≪ min(d,k)
                        Only train A and B, not θ_pretrained
 ```
 

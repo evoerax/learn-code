@@ -14,7 +14,7 @@ LoRA (Hu et al., 2021) 冻结预训练权重，添加小的可训练低秩分解
 ```
 全量微调:     θ_new = θ_pretrained + Δθ  (所有参数)
 
-LoRA:         Δθ = BA 其中 B∈R^{d×r}, A∈R^{r×k}, rank r << min(d,k)
+LoRA:         Δθ = BA 其中 B∈R^{d×r}, A∈R^{r×k}, rank r ≪ min(d,k)
               只训练 A 和 B，不训练 θ_pretrained
 ```
 
