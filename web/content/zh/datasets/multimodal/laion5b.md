@@ -1,3 +1,8 @@
+---
+title: "LAION-5B"
+description: "LAION-5B 是目前规模最大的公开可用图文对数据集之一，由 LAION（Large-scale AI Open Network）机构于 2022 年发布。该数据集包含 58.5 亿个图像-文本对，是训练 CLIP、Stable Diffusion 等多模态模型的关键数据来源。LAION-5B 又分为两个子集：LAION-2B-en（22亿英文图文对）和…"
+---
+
 # LAION-5B
 
 ## 数据集简介

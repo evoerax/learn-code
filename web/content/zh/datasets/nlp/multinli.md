@@ -1,3 +1,8 @@
+---
+title: "MultiNLI"
+description: "MultiNLI (Multi-Genre Natural Language Inference) 是一个大规模自然语言推理数据集，由纽约大学于 2017 年发布。该数据集包含 433,000 个句子对，要求模型判断两个句子之间的逻辑关系（蕴含、矛盾或中性）。MultiNLI 的独特之处在于它涵盖了多种语体和风格，包括口语转录、小说、政府写作等，比前作…"
+---
+
 # MultiNLI
 
 ## 数据集简介

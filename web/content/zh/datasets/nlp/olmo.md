@@ -1,3 +1,8 @@
+---
+title: "OLMo"
+description: "OLMo（Open Language Model Observatory）是 AI2（Allen Institute for AI）发布的完全开源的大语言模型训练数据集，旨在推动开源 LLM 发展的透明性和可复现性。该数据集基于 Dolma，包含约 2 万亿 token 的英语文本，来源涵盖网页、学术论文、代码、书籍等多个领域。OLMo…"
+---
+
 # OLMo
 
 ## 数据集简介

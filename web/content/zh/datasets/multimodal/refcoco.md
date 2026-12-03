@@ -1,3 +1,8 @@
+---
+title: "RefCOCO/RefCOCO+ (Referring Expression Comprehension)"
+description: "RefCOCO 和 RefCOCO+ 是由厦门大学-香港中文大学联合工程学院 (UVC) 于 2016-2017 年发布的大规模指代表达理解数据集，用于评估模型理解自然语言指代表达并定位对应图像区域的能力。RefCOCO 包含 142,209 个指代表达式，涵盖 50,000 张图像；RefCOCO+ 则限制为非绝对空间描述（如不能说\"左边\"），包含…"
+---
+
 # RefCOCO/RefCOCO+ (Referring Expression Comprehension)
 
 ## 数据集简介

@@ -1,3 +1,8 @@
+---
+title: "MedQA (USMLE)"
+description: "MedQA 是由 Google Research 和 DeepSeek 团队于 2021 年发布的大规模医学问答数据集，以美国医师执照考试（USMLE）为蓝本。该数据集是医学 AI 领域最具挑战性的基准测试之一，包含约 35,000…"
+---
+
 # MedQA (USMLE)
 
 ## 数据集简介

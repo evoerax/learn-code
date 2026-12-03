@@ -1,13 +1,16 @@
-import type {MetadataRoute} from 'next'
+import type { MetadataRoute } from 'next'
+import { getPublicPath, getSiteOrigin } from '@/lib/site'
 
 export default function robots(): MetadataRoute.Robots {
-    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://yoursite.com'
+    const baseUrl = getSiteOrigin()
+
     return {
         rules: {
             userAgent: '*',
-            allow: '/',
-            disallow: '/private/',
+            allow: getPublicPath('/'),
+            disallow: getPublicPath('/private/'),
         },
-        sitemap: `${baseUrl}/sitemap.xml`,
+        sitemap: new URL(getPublicPath('/sitemap.xml'), baseUrl).toString(),
+        host: baseUrl,
     }
 }

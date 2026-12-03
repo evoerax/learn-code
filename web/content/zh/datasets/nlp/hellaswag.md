@@ -1,3 +1,8 @@
+---
+title: "HellaSwag"
+description: "HellaSwag 是由纽约大学和华盛顿大学于 2019 年发布 commonsense inference 基准数据集，专门用于评估大语言模型在日常情境下的常识推理能力。该数据集包含约 4 万个多项选择题，每道题提供一个情境描述和四个可能的结局选项，模型需要选择最符合常识的结局。HellaSwag 的题目源自 ActivityNet 视频描述和…"
+---
+
 # HellaSwag
 
 ## 数据集简介

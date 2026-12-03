@@ -1,3 +1,8 @@
+---
+title: "MMLU (Massive Multitask Language Understanding)"
+description: "MMLU 是由谷歌研究团队于 2020 年发布的大规模多任务语言理解基准，旨在评估模型在57个学科领域的知识和推理能力。该数据集包含约 16,000 个多项选择题，涵盖 STEM、人文、社科等广泛领域，每个问题需要理解复杂语境并从四个选项中选择正确答案。MMLU…"
+---
+
 # MMLU (Massive Multitask Language Understanding)
 
 ## 数据集简介

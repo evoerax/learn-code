@@ -5,6 +5,7 @@ export default {
     china: { title: 'China' },
     japan: { title: 'Japan' },
     korea: { title: 'South Korea' },
+    taiwan: { title: 'Taiwan' },
     europe: { title: 'Europe' },
     india: { title: 'India' },
     sea: { title: 'Southeast Asia' },

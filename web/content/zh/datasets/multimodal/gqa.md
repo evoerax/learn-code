@@ -1,3 +1,8 @@
+---
+title: "GQA (Visual Graph Question Answering)"
+description: "GQA 是由斯坦福大学和 Facebook AI Research 于 2019 年发布的大规模视觉推理问答数据集，旨在评估模型对图像进行多步逻辑推理的能力。该数据集包含 1,186,757 个问答对，涵盖 22,669…"
+---
+
 # GQA (Visual Graph Question Answering)
 
 ## 数据集简介

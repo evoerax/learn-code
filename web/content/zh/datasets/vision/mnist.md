@@ -1,3 +1,8 @@
+---
+title: "MNIST (Mixed National Institute of Standards and Technology)"
+description: "MNIST 是由美国国家标准与技术研究院（NIST）于 1998 年发布的手写数字识别数据集，被认为是机器学习史上最经典的数据集之一。该数据集包含 7 万张 28x28 灰度手写数字图像，其中训练集 6 万张，测试集 1 万张。数字范围为 0-9，共 10 个类别。MNIST…"
+---
+
 # MNIST (Mixed National Institute of Standards and Technology)
 
 ## 数据集简介

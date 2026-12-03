@@ -1,3 +1,8 @@
+---
+title: "DROP (Discrete Reasoning Over Paragraphs)"
+description: "DROP 是由 AI2（Allen Institute for AI）于 2019 年发布的阅读理解数据集，专门用于评估模型的离散推理能力。与传统阅读理解任务不同，DROP 要求模型对段落内容进行加、减、乘、除等数值运算，以及计数、排序等离散操作来回答问题。该数据集包含 96,567 个问题，基于 Wikipedia…"
+---
+
 # DROP (Discrete Reasoning Over Paragraphs)
 
 ## 数据集简介

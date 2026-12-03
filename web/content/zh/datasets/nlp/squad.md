@@ -1,3 +1,8 @@
+---
+title: "SQuAD (Stanford Question Answering Dataset)"
+description: "SQuAD 是由斯坦福大学于 2016 年发布的大规模阅读理解数据集，旨在评估机器理解自然语言文本并从中提取答案的能力。该数据集基于 Wikipedia 文章构建，包含 10 万多个问答对，每个问题都对应一段上下文文本，答案必须是上下文中的一个连续文本片段。SQuAD 2.0 版本还引入了无法回答的问题，使任务更具挑战性。数据集规模为训练集 87,599…"
+---
+
 # SQuAD (Stanford Question Answering Dataset)
 
 ## 数据集简介

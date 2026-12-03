@@ -1,31 +1,70 @@
-import { Footer, Layout, LocaleSwitch, Navbar } from 'nextra-theme-docs'
 import { Head } from 'nextra/components'
-import { getPageMap } from 'nextra/page-map'
+import 'katex/dist/katex.min.css'
 import '../globals.css'
 import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
 import type { ReactNode } from 'react'
-import { cache } from 'react'
-import { NextraSearchDialog } from '@/components/nextra-search-dialog'
-import { getPagesFromPageMap } from '@/lib/getPagesFromPageMap'
-import { reorderAisPageMap } from '@/lib/reorderAisPageMap'
+import {
+    DEFAULT_LOCALE,
+    getLocalizedPath,
+    getPublicPath,
+    getSiteOrigin,
+    isLocale,
+    LOCALES,
+    SITE_COPY,
+    SITE_NAME,
+} from '@/lib/site'
 
-/** 同一次请求内（含 Strict Mode 双调用）只算一遍 pageMap，减轻 dev 下长时间「卡在加载」的感觉。 */
-const getCachedPageMap = cache(async (lang: string) => {
-    const raw = await getPageMap(`/${lang}`)
-    return reorderAisPageMap(raw) as typeof raw
-})
+export function generateStaticParams() {
+    return LOCALES.map((lang) => ({ lang }))
+}
 
-const getCachedPages = cache(async (lang: string) => {
-    const pageMap = await getCachedPageMap(lang)
-    return getPagesFromPageMap({ pageMapArray: pageMap })
-})
+export async function generateMetadata({
+    params,
+}: {
+    params: Promise<{ lang: string }>
+}): Promise<Metadata> {
+    const { lang } = await params
+    if (!isLocale(lang)) return {}
 
-export const metadata: Metadata = {
-    title: {
-        default: 'Programming Languages Guide',
-        template: '%s — Programming Languages Guide',
-    },
-    description: 'Explore 80 years of programming language history, from the 1940s to the 2020s.',
+    const copy = SITE_COPY[lang]
+    return {
+        metadataBase: new URL(getSiteOrigin()),
+        applicationName: SITE_NAME,
+        title: {
+            default: copy.title,
+            template: `%s — ${SITE_NAME}`,
+        },
+        description: copy.description,
+        icons: {
+            icon: getPublicPath('/images/general/icon.svg'),
+        },
+        alternates: {
+            canonical: getLocalizedPath(lang),
+            languages: {
+                ...Object.fromEntries(
+                    LOCALES.map((locale) => [
+                        locale,
+                        getLocalizedPath(locale),
+                    ]),
+                ),
+                'x-default': getLocalizedPath(DEFAULT_LOCALE),
+            },
+        },
+        openGraph: {
+            type: 'website',
+            siteName: SITE_NAME,
+            locale: lang === 'zh' ? 'zh_CN' : 'en_US',
+            title: copy.title,
+            description: copy.description,
+            url: getLocalizedPath(lang),
+        },
+        twitter: {
+            card: 'summary',
+            title: copy.title,
+            description: copy.description,
+        },
+    }
 }
 
 export default async function RootLayout({
@@ -36,39 +75,16 @@ export default async function RootLayout({
     params: Promise<{ lang: string }>
 }) {
     const { lang } = await params
-    const pageMap = await getCachedPageMap(lang)
-    const pages = await getCachedPages(lang)
-
-    const navbar = (
-        <Navbar
-            projectLink="https://github.com/evoerax/learn-code"
-            logo={<b>PL Guide</b>}
-        >
-            <LocaleSwitch />
-        </Navbar>
-    )
-    const footer = <Footer>MIT {new Date().getFullYear()} © evoerax</Footer>
+    if (!isLocale(lang)) notFound()
 
     return (
         <html lang={lang} dir="ltr" suppressHydrationWarning>
-            <Head>
-                <link rel="shortcut icon" href="/images/general/icon.svg" />
-            </Head>
+            <Head />
             <body>
-                <Layout
-                    navbar={navbar}
-                    footer={footer}
-                    pageMap={pageMap}
-                    docsRepositoryBase="https://github.com/evoerax/learn-code/tree/main/nextra-docs-starter"
-                    search={<NextraSearchDialog pages={pages} />}
-                    i18n={[
-                        { locale: 'en', name: 'English' },
-                        { locale: 'zh', name: '简体中文' },
-                    ]}
-                    sidebar={{ defaultMenuCollapseLevel: 1 }}
-                >
-                    {children}
-                </Layout>
+                <a href="#main-content" className="skip-link">
+                    {SITE_COPY[lang].skipToContent}
+                </a>
+                {children}
             </body>
         </html>
     )

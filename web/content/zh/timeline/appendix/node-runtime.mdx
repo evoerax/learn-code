@@ -1,0 +1,703 @@
+---
+title: Node.js 运行时
+description: "因为 document 是浏览器 DOM runtime 提供的。"
+---
+
+# Node.js 运行时
+
+Node.js runtime 可以理解为：
+
+```text
+让 JavaScript 脱离浏览器，在操作系统上直接运行的一整套执行环境。
+```
+
+它不只是一个 JS 解释器，而是由几部分组成：
+
+```text
+Node.js runtime
+= V8 JavaScript 引擎
++ libuv 事件循环 / 线程池
++ Node 标准库
++ 模块系统
++ C/C++ bindings
++ npm 生态
++ 操作系统 API 封装
+```
+
+---
+
+## Node runtime 和浏览器 runtime 的区别
+
+JavaScript 最早主要跑在浏览器里。
+
+浏览器 runtime 大概是：
+
+```text
+Chrome / Safari / Firefox
+  ├── JavaScript 引擎
+  ├── DOM API
+  ├── BOM API
+  ├── fetch / WebSocket
+  ├── Canvas / WebGL
+  └── 浏览器安全沙箱
+```
+
+Node runtime 大概是：
+
+```text
+Node.js
+  ├── V8 JavaScript 引擎
+  ├── fs 文件系统 API
+  ├── net / http / tls 网络 API
+  ├── child_process 子进程
+  ├── worker_threads
+  ├── stream
+  ├── crypto
+  ├── path / os
+  └── npm 包系统
+```
+
+所以同样是 JavaScript：
+
+```js
+console.log("hello")
+```
+
+在浏览器和 Node 都能跑。
+
+但是这个只能在浏览器里用：
+
+```js
+document.querySelector("button")
+```
+
+因为 `document` 是浏览器 DOM runtime 提供的。
+
+而这个只能在 Node 里用：
+
+```js
+const fs = require("fs")
+fs.readFileSync("a.txt", "utf8")
+```
+
+因为 `fs` 是 Node runtime 提供的。
+
+---
+
+## Node 程序从启动到执行发生了什么
+
+比如你运行：
+
+```bash
+node app.js
+```
+
+大概发生这些事：
+
+```text
+操作系统创建 node 进程
+        ↓
+Node 初始化 runtime
+        ↓
+初始化 V8 引擎
+        ↓
+初始化 libuv 事件循环
+        ↓
+初始化 Node 内置模块
+        ↓
+加载 app.js
+        ↓
+解析 JavaScript 源码
+        ↓
+V8 编译成字节码 / 机器码
+        ↓
+执行顶层代码
+        ↓
+遇到异步 I/O，交给 libuv / OS
+        ↓
+事件完成后，通过 event loop 回调 JS
+```
+
+一句话：
+
+```text
+V8 负责执行 JavaScript。
+libuv 负责事件循环、异步 I/O、线程池。
+Node 标准库负责把 JS API 映射到操作系统能力。
+```
+
+---
+
+## Node runtime 的核心组成
+
+### V8：执行 JavaScript 的引擎
+
+V8 是 Google 开源的 JavaScript 引擎，Chrome 和 Node 都使用它。
+
+它负责：
+
+```text
+解析 JavaScript
+编译 JavaScript
+执行 JavaScript
+优化热点代码
+管理 JS 对象
+垃圾回收
+```
+
+你写：
+
+```js
+function add(a, b) {
+  return a + b
+}
+
+console.log(add(1, 2))
+```
+
+不是 CPU 直接执行 JS 源码，而是 V8 做：
+
+```text
+JS 源码
+  ↓ parse
+AST
+  ↓ compile
+字节码
+  ↓ optimize
+机器码
+  ↓ execute
+```
+
+V8 里面有解释器和 JIT 编译器，可以粗略理解为：
+
+```text
+Ignition：解释执行字节码
+TurboFan：把热点代码优化成本地机器码
+```
+
+所以 Node 执行 JS 通常比传统解释型语言更接近"动态编译执行"。
+
+---
+
+### libuv：Node 异步能力的核心
+
+Node 最重要的特点是：
+
+```text
+单线程 JavaScript + 异步 I/O + 事件循环
+```
+
+背后核心就是 libuv。
+
+libuv 负责：
+
+```text
+事件循环
+异步文件 I/O
+网络 I/O
+定时器
+子进程管理
+线程池
+跨平台封装
+```
+
+例如：
+
+```js
+const fs = require("fs")
+
+fs.readFile("a.txt", "utf8", (err, data) => {
+  console.log(data)
+})
+
+console.log("after")
+```
+
+输出通常是：
+
+```text
+after
+文件内容
+```
+
+因为：
+
+```text
+fs.readFile 发起异步读取
+Node 不等待它完成
+继续执行 console.log("after")
+文件读取完成后
+event loop 再执行回调
+```
+
+---
+
+## Node 的事件循环 Event Loop
+
+Node 的 event loop 可以理解成一个不断循环的调度器：
+
+```text
+while 还有任务:
+    处理定时器回调
+    处理 I/O 回调
+    处理 poll 阶段事件
+    处理 setImmediate
+    处理 close 回调
+    处理 microtask
+```
+
+常见任务类型：
+
+```text
+setTimeout
+setInterval
+setImmediate
+Promise.then
+queueMicrotask
+process.nextTick
+fs callback
+net/http callback
+```
+
+示例：
+
+```js
+console.log("A")
+
+setTimeout(() => {
+  console.log("B")
+}, 0)
+
+Promise.resolve().then(() => {
+  console.log("C")
+})
+
+console.log("D")
+```
+
+输出通常是：
+
+```text
+A
+D
+C
+B
+```
+
+原因是：
+
+```text
+同步代码先执行：A、D
+Promise microtask 后执行：C
+timer callback 再执行：B
+```
+
+---
+
+## Node 为什么适合高并发 I/O
+
+传统阻塞模型可能是：
+
+```text
+一个请求 → 一个线程 → 等数据库/网络
+```
+
+等待期间线程被占着。
+
+Node 模型是：
+
+```text
+一个 JS 主线程
+大量 socket / I/O 由 OS 和 libuv 管
+I/O 完成后回调 JS
+```
+
+所以 Node 很适合：
+
+```text
+API 服务
+网关
+BFF
+实时聊天
+WebSocket
+爬虫调度
+代理服务
+CLI 工具
+开发工具链
+```
+
+尤其适合大量"等待 I/O"的场景。
+
+---
+
+## Node 不擅长什么
+
+Node 的 JS 主线程只有一个。
+
+如果你写 CPU 密集代码：
+
+```js
+let total = 0
+
+for (let i = 0; i < 10_000_000_000; i++) {
+  total += i
+}
+
+console.log(total)
+```
+
+这会阻塞 event loop，期间：
+
+```text
+HTTP 请求不能及时处理
+timer 不能及时触发
+Promise 回调也卡住
+整个服务像"假死"
+```
+
+解决方式：
+
+```text
+worker_threads
+child_process
+cluster
+native addon
+把 CPU 任务交给其他服务
+使用队列异步处理
+```
+
+---
+
+## Node 的单线程到底是什么意思
+
+"Node 是单线程"要精确一点：
+
+```text
+执行 JavaScript 的主线程通常是单线程。
+但 Node 进程内部不是只有一个线程。
+```
+
+Node 进程里可能有：
+
+```text
+V8 主线程
+libuv 线程池
+GC 线程
+平台辅助线程
+worker_threads
+native 库线程
+```
+
+更准确的说法是：
+
+```text
+你的 JS 代码默认在一个主线程上执行。
+异步 I/O 和部分任务可以由 OS/libuv/native 线程处理。
+```
+
+---
+
+## libuv 线程池
+
+有些任务不能完全靠 OS 事件通知，需要线程池执行，例如：
+
+```text
+fs 文件 I/O
+dns.lookup
+crypto.pbkdf2
+zlib 压缩
+部分 native addon
+```
+
+默认 libuv 线程池大小通常是 4，可以设置：
+
+```bash
+UV_THREADPOOL_SIZE=16 node app.js
+```
+
+例如：
+
+```js
+const crypto = require("crypto")
+
+crypto.pbkdf2("password", "salt", 100000, 64, "sha512", () => {
+  console.log("done")
+})
+```
+
+这类任务会使用 libuv 线程池。
+
+注意：线程池变大不一定更快，CPU、磁盘、内存、上下文切换都会影响效果。
+
+---
+
+## Node 的模块系统
+
+Node runtime 提供模块加载能力，主要有两套：
+
+```text
+CommonJS：require / module.exports
+ESM：import / export
+```
+
+CommonJS：
+
+```js
+const fs = require("fs")
+
+module.exports = {
+  hello() {
+    console.log("hello")
+  }
+}
+```
+
+ESM：
+
+```js
+import fs from "node:fs"
+
+export function hello() {
+  console.log("hello")
+}
+```
+
+Node 加载模块时会做：
+
+```text
+解析路径
+查找文件
+读取源码
+包装模块
+执行模块顶层代码
+缓存模块
+返回 exports
+```
+
+CommonJS 里，一个模块第一次 `require` 会执行，之后会走缓存。所以：
+
+```js
+require("./a")
+require("./a")
+```
+
+`a.js` 顶层代码通常只执行一次。
+
+---
+
+## Node 的内置模块
+
+常用的有：
+
+```text
+fs：文件系统
+path：路径处理
+os：操作系统信息
+http / https：HTTP 服务和客户端
+net：TCP
+tls：TLS
+dns：DNS
+crypto：加密
+stream：流
+buffer：二进制数据
+child_process：子进程
+worker_threads：工作线程
+cluster：多进程
+events：事件模型
+readline：命令行交互
+zlib：压缩
+url：URL 处理
+```
+
+例如启动一个 HTTP 服务：
+
+```js
+const http = require("node:http")
+
+const server = http.createServer((req, res) => {
+  res.end("hello")
+})
+
+server.listen(3000)
+```
+
+Node runtime 在这里做了：
+
+```text
+创建 TCP socket
+监听端口
+接收连接
+解析 HTTP 请求
+调用 JS 回调
+写 HTTP 响应
+继续等待下一个请求
+```
+
+---
+
+## Buffer：Node 处理二进制的核心
+
+浏览器 JS 主要处理字符串、对象、DOM。Node 要处理文件、网络、协议，所以需要二进制数据结构：
+
+```js
+const buf = Buffer.from("hello")
+console.log(buf)
+// <Buffer 68 65 6c 6c 6f>
+```
+
+Buffer 本质上是 Node runtime 提供的二进制内存对象，常见场景：
+
+```text
+读取文件
+处理 TCP 包
+处理图片
+处理音频
+处理加密数据
+处理协议帧
+```
+
+---
+
+## Stream：Node 的流式处理模型
+
+不要一次性读入大文件：
+
+```js
+const data = fs.readFileSync("big.log")  // 整个文件进内存
+```
+
+更好的方式：
+
+```js
+const fs = require("node:fs")
+
+fs.createReadStream("big.log")
+  .on("data", chunk => {
+    console.log("chunk:", chunk.length)
+  })
+  .on("end", () => {
+    console.log("done")
+  })
+```
+
+stream 的优势：
+
+```text
+边读边处理
+内存稳定
+适合大文件
+适合网络传输
+适合代理
+适合上传下载
+```
+
+---
+
+## Node 的内存管理
+
+Node 的 JS 对象由 V8 管理，主要内存区域包括：
+
+```text
+V8 heap：JS 对象
+external memory：Buffer / native addon / C++ 对象
+stack：调用栈
+code space：JIT 编译代码
+```
+
+可以查看内存：
+
+```js
+console.log(process.memoryUsage())
+```
+
+输出类似：
+
+```js
+{
+  rss: 52453376,
+  heapTotal: 8679424,
+  heapUsed: 6123456,
+  external: 1234567,
+  arrayBuffers: 456789
+}
+```
+
+| 字段 | 含义 |
+|---|---|
+| `rss` | 进程实际占用的物理内存 |
+| `heapTotal` | V8 已申请的 JS heap |
+| `heapUsed` | JS 对象实际使用的 heap |
+| `external` | V8 外部内存，比如 Buffer/native |
+| `arrayBuffers` | ArrayBuffer/Buffer 相关内存 |
+
+大型程序可能遇到 `JavaScript heap out of memory`，可以调大：
+
+```bash
+node --max-old-space-size=4096 app.js
+```
+
+注意：容器内存要看 RSS，不只看 heapUsed。
+
+---
+
+## Node 和 Python runtime 对比
+
+| 维度 | Python | Node.js |
+|---|---|---|
+| 执行核心 | CPython bytecode VM | V8 JS 引擎 |
+| 性能机制 | 解释执行为主 | JIT 编译优化 |
+| 并发模型 | 线程 / 多进程 / asyncio | 事件循环 / worker / cluster |
+| GIL | CPython 有 GIL | 无 GIL，但 JS 主线程单线程 |
+| I/O | asyncio / 线程 / 同步 API | 天生事件循环 I/O |
+| CPU 密集 | 多进程 / C 扩展更常见 | worker_threads / 子进程 / native |
+| 包管理 | pip / venv / conda | npm / pnpm / yarn |
+| 二进制数据 | bytes / memoryview | Buffer / ArrayBuffer |
+| 常见优势 | 数据科学、AI、脚本、后端 | Web 服务、工具链、前端生态、实时 I/O |
+
+---
+
+## Node、Bun、Deno 的 runtime 区别
+
+| Runtime | JS 引擎 | 特点 |
+|---|---|---|
+| Node.js | V8 | 最成熟，npm 生态最大 |
+| Deno | V8 | 安全权限、TS 原生、Web API |
+| Bun | JavaScriptCore | 快速启动、工具链一体化 |
+
+---
+
+## Node 程序为什么不退出
+
+```js
+setInterval(() => {
+  console.log("tick")
+}, 1000)
+```
+
+这个程序不会退出，因为 event loop 里还有活跃 timer。
+
+Node 进程退出的条件大概是：
+
+```text
+同步代码执行完
+没有未完成的 timer
+没有未完成的 I/O
+没有活跃 server/socket
+没有活跃 worker
+```
+
+可以让 timer 不阻止退出：
+
+```js
+const t = setInterval(() => {
+  console.log("tick")
+}, 1000)
+
+t.unref()
+```
+
+CLI 和 Web 服务的区别正在于此：CLI 执行完就退出，Web 服务因为有活跃 socket，event loop 会一直运行。
+
+---
+
+**一句话总结：Node runtime 不是"一个 JS 解释器"，而是以 JavaScript 为编程语言、以事件循环为调度核心、面向 I/O 和服务端开发的系统运行时。V8 跑 JS，libuv 跑事件循环和异步 I/O，Node 标准库把 OS 能力暴露给 JS。**

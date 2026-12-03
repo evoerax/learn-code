@@ -1,6 +1,7 @@
 export default {
     'index': { title: '导读' },
     'asml': { title: 'ASML' },
+    'arm': { title: 'Arm' },
     'sap': { title: 'SAP' },
     'siemens': { title: 'Siemens' },
     'nokia': { title: 'Nokia' },

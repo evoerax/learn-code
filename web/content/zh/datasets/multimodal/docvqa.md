@@ -1,3 +1,8 @@
+---
+title: "DocVQA"
+description: "DocVQA（Document Visual Question Answering）是 Salesforce Research 于 2020 年发布的大规模文档理解问答数据集，旨在评估模型理解和回答关于文档内容问题的能力。与传统 VQA 不同，DocVQA…"
+---
+
 # DocVQA
 
 ## 数据集简介

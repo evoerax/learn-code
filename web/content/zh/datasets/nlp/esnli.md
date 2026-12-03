@@ -1,3 +1,8 @@
+---
+title: "e-SNLI"
+description: "e-SNLI（extended Natural Language Inference）是斯坦福大学于 2018 年在 SNLI 数据集基础上扩展而来的自然语言推理数据集，包含约 55 万个句子对。与原版 SNLI 不同，e-SNLI…"
+---
+
 # e-SNLI
 
 ## 数据集简介

@@ -1,3 +1,8 @@
+---
+title: "Something-Something Version 2 (SS V2)"
+description: "Something-Something V2 是由 TwentyBN 公司发布的大规模视频理解数据集，主要用于评估模型对因果关系和时间推理的理解能力。该数据集包含 220,847 个 2-6 秒的短视频片段，涵盖 174 种日常动作类别（如\"把某物放到某物上\"、\"打开某物\"等）。与 Kinetics-400 不同，Something-Something V2…"
+---
+
 # Something-Something Version 2 (SS V2)
 
 ## 数据集简介

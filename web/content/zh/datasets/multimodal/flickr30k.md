@@ -1,3 +1,8 @@
+---
+title: "Flickr30k"
+description: "Flickr30k是由University of Illinois Urbana-Champaign于2014年发布的图像描述数据集，包含31,000张从Flickr网站采集的图片，每张图片配有5句人工撰写的英文描述句子。该数据集是图像字幕（image…"
+---
+
 # Flickr30k
 
 ## 数据集简介

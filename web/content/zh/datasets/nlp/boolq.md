@@ -1,3 +1,8 @@
+---
+title: "BOOLQ (Boolean Questions)"
+description: "BOOLQ 是一个自然语言推理数据集，包含 15,000+ 布尔型问答对（是/否问题），问题来自真实用户查询和 Wikipedia 文章。评估模型对段落进行是非判断推理的能力。由 Google Research 和纽约大学于 2019 年发布，是 SuperGLUE 基准的核心任务之一。"
+---
+
 # BOOLQ (Boolean Questions)
 
 ## 数据集简介

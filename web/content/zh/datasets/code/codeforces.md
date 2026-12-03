@@ -1,3 +1,8 @@
+---
+title: "Codeforces"
+description: "Codeforces 是一个全球知名的 competitive programming 算法竞赛平台，其数据集收录了数千道来自真实竞赛的编程题目。每道题目包含问题描述、输入输出格式说明、示例测试用例以及完整的题目解决方案。该数据集由 Mike Mirzayanov 团队于2010年创建，已成为评估代码生成和算法推理能力的重要基准。与 HumanEval 和…"
+---
+
 # Codeforces
 
 ## 数据集简介

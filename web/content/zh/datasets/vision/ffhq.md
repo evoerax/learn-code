@@ -1,3 +1,8 @@
+---
+title: "FFHQ (Flickr-Faces-High-Quality)"
+description: "FFHQ (Flickr-Faces-High-Quality) 是 NVIDIA 于 2019 年发布的高质量人脸图像数据集，专为生成对抗网络（GAN）训练而设计。该数据集从 Flickr 网站采集，包含 70,000 张 1024×1024 分辨率的高质量人脸图像，涵盖不同年龄（从婴儿到老人）、种族、表情、眼镜样式、背景复杂度等多样性因素。FFHQ…"
+---
+
 # FFHQ (Flickr-Faces-High-Quality)
 
 ## 数据集简介

@@ -1,3 +1,8 @@
+---
+title: "TruthfulQA (Truthful Question Answering)"
+description: "TruthfulQA 是由 OpenAI 于 2022 年发布的大语言模型真实性评估基准，旨在测试模型是否会因为「迎合人类偏好」而重复错误信息。该数据集包含 817 个问题，涵盖健康、法律、金融、政治等 38 个领域。这些问题通常是人类容易相信但实际并不正确的「都市传说」或错误观念。评估显示 GPT-3…"
+---
+
 # TruthfulQA (Truthful Question Answering)
 
 ## 数据集简介

@@ -1,3 +1,8 @@
+---
+title: "Common Voice"
+description: "Common Voice 是 Mozilla 维护的大规模多语言语音语料库，旨在为语音识别技术提供开放、免费的训练数据。该数据集的特点是所有音频均来自志愿者捐赠，通过众包方式收集并经过严格的质量筛选流程。截至目前，Common Voice 已涵盖 100+…"
+---
+
 # Common Voice
 
 ## 数据集简介

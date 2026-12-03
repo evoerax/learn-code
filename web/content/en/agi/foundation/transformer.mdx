@@ -1,0 +1,315 @@
+---
+title: Transformer Architecture
+description: 'The complete mathematical foundation of Transformers'
+---
+
+# Transformer Architecture
+
+The mathematical essence of Transformers can be summarized in three core operations: **dot-product attention**, **multi-head mechanism**, and **feed-forward networks**.
+
+---
+
+## 1. Input Representation
+
+Given sequence length $n$ and model dimension $d_{\text{model}}$.
+
+Word embeddings:
+
+$$
+X = [x_1, x_2, \dots, x_n] \in \mathbb{R}^{n \times d_{\text{model}}}
+$$
+
+With positional encoding:
+
+$$
+H^{(0)} = X + P
+$$
+
+where $P$ is the positional encoding matrix.
+
+---
+
+## 2. Query / Key / Value
+
+Three linear transformations of the input:
+
+$$
+Q = H W^Q,\quad K = H W^K,\quad V = H W^V
+$$
+
+Where:
+- $H \in \mathbb{R}^{n \times d_{\text{model}}}$
+- $W^Q, W^K \in \mathbb{R}^{d_{\text{model}} \times d_k}$
+- $W^V \in \mathbb{R}^{d_{\text{model}} \times d_v}$
+
+Therefore:
+- $Q \in \mathbb{R}^{n \times d_k}$
+- $K \in \mathbb{R}^{n \times d_k}$
+- $V \in \mathbb{R}^{n \times d_v}$
+
+---
+
+## 3. Scaled Dot-Product Attention
+
+The core formula of Transformers:
+
+$$
+\mathrm{Attention}(Q,K,V) = \mathrm{softmax}\left(\frac{QK^\top}{\sqrt{d_k}}\right)V
+$$
+
+### Step 1: Similarity Scores
+
+$$
+S = QK^\top
+$$
+
+where $S \in \mathbb{R}^{n \times n}$, element $S_{ij}$ represents how much token $i$ attends to token $j$.
+
+### Step 2: Scaling
+
+$$
+\tilde{S} = \frac{QK^\top}{\sqrt{d_k}}
+$$
+
+Why divide by $\sqrt{d_k}$? Large $d_k$ causes dot products to grow, pushing softmax into saturation where gradients become tiny.
+
+### Step 3: Normalization
+
+$$
+A = \mathrm{softmax}\left(\frac{QK^\top}{\sqrt{d_k}}\right)
+$$
+
+$A$ is the attention weight matrix, each row sums to 1.
+
+### Step 4: Weighted Sum
+
+$$
+Z = AV
+$$
+
+Output $Z$ is each position's representation after attending to all other positions.
+
+---
+
+## 4. Masked Attention
+
+In decoders, we cannot look at future tokens. Mask applied:
+
+$$
+\mathrm{Attention}(Q,K,V) = \mathrm{softmax}\left(\frac{QK^\top + M}{\sqrt{d_k}}\right)V
+$$
+
+Where:
+- $M_{ij}=0$ if position $j$ is visible
+- $M_{ij}=-\infty$ if position $j$ is masked
+
+After softmax, masked positions become weight 0.
+
+---
+
+## 5. Multi-Head Attention
+
+Single-head learns one type of relationship. Multi-head learns multiple in parallel.
+
+For head $i$:
+
+$$
+\mathrm{head}_i = \mathrm{Attention}(Q_i, K_i, V_i)
+$$
+
+Where:
+
+$$
+Q_i = H W_i^Q,\quad K_i = H W_i^K,\quad V_i = H W_i^V
+$$
+
+Concatenate all heads:
+
+$$
+\mathrm{MultiHead}(H) = \mathrm{Concat}(\mathrm{head}_1,\dots,\mathrm{head}_h)W^O
+$$
+
+Where $W^O$ is the output projection matrix.
+
+Complete form:
+
+$$
+\mathrm{MultiHead}(Q,K,V) = \mathrm{Concat}(\mathrm{head}_1,\dots,\mathrm{head}_h)W^O
+$$
+
+$$
+\mathrm{head}_i = \mathrm{Attention}(QW_i^Q,KW_i^K,VW_i^V)
+$$
+
+---
+
+## 6. Add & Norm
+
+Each sublayer has residual connection and LayerNorm:
+
+$$
+\mathrm{Output} = \mathrm{LayerNorm}(X + \mathrm{Sublayer}(X))
+$$
+
+Two purposes:
+- **Residual**: Makes deep networks easier to train
+- **LayerNorm**: Stabilizes numerical values
+
+---
+
+## 7. Feed-Forward Network (FFN)
+
+Each position passes through a two-layer MLP independently:
+
+$$
+\mathrm{FFN}(x) = \sigma(xW_1 + b_1)W_2 + b_2
+$$
+
+Original paper uses ReLU:
+
+$$
+\mathrm{FFN}(x)=\max(0, xW_1+b_1)W_2+b_2
+$$
+
+For the entire hidden matrix $H$:
+
+$$
+\mathrm{FFN}(H)
+$$
+
+This applies the same FFN to each token independently.
+
+---
+
+## 8. Encoder Layer
+
+An encoder block:
+
+### Self-attention first
+
+$$
+\tilde{H} = \mathrm{LayerNorm}\left(H + \mathrm{MultiHead}(H,H,H)\right)
+$$
+
+### Then FFN
+
+$$
+H' = \mathrm{LayerNorm}\left(\tilde{H} + \mathrm{FFN}(\tilde{H})\right)
+$$
+
+---
+
+## 9. Decoder Layer
+
+Decoder has one more cross-attention than encoder.
+
+### Masked self-attention first
+
+$$
+\tilde{H} = \mathrm{LayerNorm}\left(H + \mathrm{MaskedMultiHead}(H,H,H)\right)
+$$
+
+### Then encoder-decoder attention
+
+Let encoder output be $E$:
+
+$$
+\hat{H} = \mathrm{LayerNorm}\left(\tilde{H} + \mathrm{MultiHead}(\tilde{H}, E, E)\right)
+$$
+
+Where:
+- Query comes from decoder
+- Key and Value come from encoder
+
+### Finally FFN
+
+$$
+H' = \mathrm{LayerNorm}\left(\hat{H} + \mathrm{FFN}(\hat{H})\right)
+$$
+
+---
+
+## 10. Output Probability
+
+Final decoder hidden states $H$ map to vocabulary size $V$:
+
+$$
+\mathrm{logits} = HW_e^\top + b
+$$
+
+Then softmax:
+
+$$
+p(y_t \mid y_{<t}, x) = \mathrm{softmax}(\mathrm{logits}_t)
+$$
+
+This represents the probability distribution of predicting the next token at step $t$.
+
+---
+
+## 11. Positional Encoding
+
+Original Transformer uses sinusoidal positional encoding:
+
+$$
+PE_{(pos, 2i)} = \sin\left(\frac{pos}{10000^{2i/d_{\text{model}}}}\right)
+$$
+
+$$
+PE_{(pos, 2i+1)} = \cos\left(\frac{pos}{10000^{2i/d_{\text{model}}}}\right)
+$$
+
+Meaning:
+- Even dimensions use sin
+- Odd dimensions use cos
+- Different dimensions correspond to different frequencies
+
+---
+
+## 12. Training Objective
+
+Common language model training objective is cross-entropy:
+
+$$
+\mathcal{L} = -\sum_{t=1}^{T}\log p(y_t^{*}\mid y_{<t}, x)
+$$
+
+where $y_t^{*}$ is the ground truth token.
+
+For the entire dataset:
+
+$$
+\mathcal{L} = -\mathbb{E}_{(x,y)} \sum_{t=1}^{T} \log p(y_t^{*}\mid y_{<t}, x)
+$$
+
+---
+
+## 13. The Three Most Important Formulas
+
+### Attention
+
+$$
+\mathrm{Attention}(Q,K,V) = \mathrm{softmax}\left(\frac{QK^\top}{\sqrt{d_k}}\right)V
+$$
+
+### Multi-Head Attention
+
+$$
+\mathrm{MultiHead}(Q,K,V) = \mathrm{Concat}(\mathrm{head}_1,\dots,\mathrm{head}_h)W^O
+$$
+
+### Feed-Forward Network
+
+$$
+\mathrm{FFN}(x)=\max(0, xW_1+b_1)W_2+b_2
+$$
+
+---
+
+## 14. One-Sentence Summary
+
+The mathematical essence of Transformers:
+- Use **dot product of Q and K** to compute similarity
+- Use **softmax** to convert to attention weights
+- Use these weights for **weighted sum of V**
+- Stack many layers with **multi-head, residual, normalization, and FFN**

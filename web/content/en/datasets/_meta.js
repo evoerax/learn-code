@@ -5,6 +5,7 @@ export default {
     nlp: { title: 'Natural language' },
     multimodal: { title: 'Multimodal' },
     speech: { title: 'Speech' },
+    gui: { title: 'GUI agent' },
     recommendation: { title: 'Recommendation' },
     robotics: { title: 'Robotics' },
     medical: { title: 'Medical' },

@@ -1,3 +1,8 @@
+---
+title: "nuImages (Autonomous Driving)"
+description: "nuImages 是 nuScenes 数据集的图像版本，由 Aptiv（前身为 nuTonomy）于 2020 年发布。该数据集包含 934,000 张标注图像，来自 1,000 个驾驶场景，覆盖波士顿、匹兹堡、新加坡等多地城市环境。nuImages 提供丰富的 2D 图像标注，包括物体边界框、语义分割掩码、实例分割掩码、物体表面关键点等。相比 KITTI…"
+---
+
 # nuImages (Autonomous Driving)
 
 ## 数据集简介

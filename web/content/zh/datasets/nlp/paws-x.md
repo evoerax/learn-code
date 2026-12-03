@@ -1,3 +1,8 @@
+---
+title: "PAWS-X (Paraphrase Adversaries from Word Scrambling)"
+description: "PAWS-X是一个跨语言改写识别数据集，由Google Research于2019年发布，用于评估模型在多种语言中的释义识别能力。该数据集包含约24,000个句子对，涵盖英语、中文、法语、西班牙语、德语、日语和韩语七种语言。每个句子对都带有人工标注的标签，标识两个句子是否表达相同的含义。PAWS-X的独特之处在于其对抗性构建方法：通过词序打乱和词替换等自动技…"
+---
+
 # PAWS-X (Paraphrase Adversaries from Word Scrambling)
 
 ## 数据集简介

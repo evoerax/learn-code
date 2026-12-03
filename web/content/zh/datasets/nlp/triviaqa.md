@@ -1,3 +1,8 @@
+---
+title: "TriviaQA"
+description: "TriviaQA 是华盛顿大学和 Allen AI 于 2017 年发布的阅读理解数据集，包含约 95K 个 trivia 问题及其答案，每个问题配有从维基百科和网络来源收集的证据文档。与 SQuAD 等纯Wikipedia数据不同，TriviaQA 的问题来自独立撰写的 trivia…"
+---
+
 # TriviaQA
 
 ## 数据集简介

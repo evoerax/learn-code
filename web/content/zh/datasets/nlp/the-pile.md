@@ -1,3 +1,8 @@
+---
+title: "The Pile"
+description: "The Pile 是由 EleutherAI 于 2020 年发布的大规模文本语料库，专为训练大规模语言模型设计。该数据集规模达 825GB，包含 22 个高质量子数据集，涵盖书籍、网站、代码、科学论文等多个领域。The Pile 的独特之处在于其精心设计的数据混合比例（downsampling…"
+---
+
 # The Pile
 
 ## 数据集简介

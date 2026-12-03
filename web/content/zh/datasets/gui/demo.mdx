@@ -1,0 +1,628 @@
+---
+title: GUI Agent 数据样例
+description: 按 GUI Agent 数据集给出代表性样例格式，覆盖 UI 理解、grounding、离线动作预测和在线执行评测
+---
+
+# GUI Agent 数据样例
+
+本页按数据集列出 GUI Agent 研究中常见的样例格式。这里的样例是**结构化示意**，用于说明每类数据通常包含什么字段、模型要预测什么，不等同于官方原始数据的逐字记录。
+
+---
+
+## 1. UI / GUI 理解
+
+| 数据集 | 样例输入 | 样例标签 | 训练目标 |
+|--------|----------|----------|----------|
+| Rico | Android 截图 + view hierarchy | 屏幕类别、组件树、组件类型 | 学习移动端 UI layout 和组件表示 |
+| WebSRC | 网页截图 / DOM + 问题 | 答案文本、相关网页节点 | 网页结构理解和网页问答 |
+| Widget Captioning / UI Captioning | 单个按钮 / 图标 crop + 上下文 | “搜索按钮”“返回上一页”等描述 | 给 UI 元素生成可读功能描述 |
+
+```json
+{
+  "dataset": "Rico",
+  "platform": "Android",
+  "input": {
+    "screenshot": "rico_000123.png",
+    "view_hierarchy": [
+      {
+        "class": "android.widget.TextView",
+        "text": "Search",
+        "bounds": [24, 88, 320, 136]
+      }
+    ]
+  },
+  "target": {
+    "screen_type": "search_results",
+    "elements": [
+      {
+        "role": "search_box",
+        "bbox": [24, 88, 320, 136]
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "dataset": "WebSRC",
+  "input": {
+    "url": "https://example.com/product",
+    "question": "What is the price of the product?",
+    "dom_nodes": ["h1.product-title", "span.price", "button.add-to-cart"]
+  },
+  "target": {
+    "answer": "$29.99",
+    "evidence_node": "span.price"
+  }
+}
+```
+
+```json
+{
+  "dataset": "Widget Captioning",
+  "input": {
+    "element_crop": "icon_042.png",
+    "screen_context": "music_player_screen.png",
+    "bbox": [812, 84, 884, 156]
+  },
+  "target": {
+    "caption": "Open settings"
+  }
+}
+```
+
+---
+
+## 2. GUI Grounding / 元素定位
+
+| 数据集 | 样例输入 | 样例标签 | 训练目标 |
+|--------|----------|----------|----------|
+| ScreenSpot | 截图 + 点击指令 | 坐标 / bbox | 跨 mobile、web、desktop 定位目标元素 |
+| ScreenSpot-V2 | 截图 + 文本或图标目标描述 | 坐标 / bbox | 更强的跨平台文本和 icon/widget grounding |
+| ScreenSpot-Pro | 高分辨率专业软件截图 + 指令 | 专业软件中的目标 bbox | 定位复杂 desktop / professional app 控件 |
+| UI-E2I | UI 元素 + 指令 | 元素与指令匹配关系 | element-to-instruction / instruction-to-element |
+| UI-Vision | GUI 截图 + 感知问题 | 元素位置、类别、状态 | 静态 GUI perception 和 grounding |
+| OSWorld-G | Desktop / web 截图 + OSWorld 子任务指令 | 目标 UI 坐标 | 桌面任务中的 grounding 子问题 |
+| AMEX grounding | 移动 app 截图 + 元素描述 | 交互元素 bbox | 移动端元素定位和功能理解 |
+
+```json
+{
+  "dataset": "ScreenSpot",
+  "input": {
+    "screenshot": "desktop_settings.png",
+    "instruction": "Click the Wi-Fi toggle"
+  },
+  "target": {
+    "point": [724, 318],
+    "bbox": [690, 292, 766, 342]
+  }
+}
+```
+
+```json
+{
+  "dataset": "ScreenSpot-V2",
+  "input": {
+    "screenshot": "mobile_checkout.png",
+    "target_description": "the shopping cart icon in the top bar",
+    "target_type": "icon"
+  },
+  "target": {
+    "bbox": [936, 42, 1004, 110]
+  }
+}
+```
+
+```json
+{
+  "dataset": "ScreenSpot-Pro",
+  "input": {
+    "screenshot": "gimp_layers_panel.png",
+    "instruction": "Select the opacity slider in the Layers panel",
+    "application": "GIMP"
+  },
+  "target": {
+    "bbox": [1518, 214, 1784, 248]
+  }
+}
+```
+
+```json
+{
+  "dataset": "UI-E2I",
+  "input": {
+    "element": {
+      "text": "Save",
+      "role": "button",
+      "bbox": [1180, 84, 1262, 128]
+    },
+    "candidate_instruction": "Save the current document"
+  },
+  "target": {
+    "match": true
+  }
+}
+```
+
+```json
+{
+  "dataset": "UI-Vision",
+  "input": {
+    "screenshot": "calendar_app.png",
+    "question": "Where is the button for creating a new event?"
+  },
+  "target": {
+    "answer": "bottom right floating action button",
+    "bbox": [888, 1620, 1008, 1740]
+  }
+}
+```
+
+```json
+{
+  "dataset": "OSWorld-G",
+  "input": {
+    "screenshot": "ubuntu_file_manager.png",
+    "instruction": "Click the Downloads folder"
+  },
+  "target": {
+    "point": [214, 356]
+  }
+}
+```
+
+```json
+{
+  "dataset": "AMEX",
+  "input": {
+    "screenshot": "mobile_food_delivery.png",
+    "element_description": "button to apply the coupon"
+  },
+  "target": {
+    "bbox": [742, 1184, 996, 1260],
+    "function": "apply discount coupon"
+  }
+}
+```
+
+---
+
+## 3. 离线 GUI Agent 轨迹预测
+
+| 数据集 | 样例输入 | 样例标签 | 训练目标 |
+|--------|----------|----------|----------|
+| AitW | Android 截图历史 + 用户任务 | 下一步动作 | 移动端 next-action prediction |
+| AndroidControl | high-level / low-level 指令 + Android 轨迹 | 下一步动作或完整动作序列 | 从任务指令学习移动端控制 |
+| AitZ | 清洗后的 AitW 风格轨迹 + CoAT 标注 | 下一步动作 + 思考链式标注 | 更高质量 Android 动作预测 |
+| Mind2Web | 网页状态 + DOM + 用户任务 | 下一步网页动作 | 离线 web agent 操作预测 |
+| Multimodal-Mind2Web | 网页截图 + DOM + 用户任务 | 下一步网页动作 | 多模态网页动作预测 |
+| OmniAct | Desktop / web 截图 + 指令 + 历史 | 下一步 GUI action | 多平台 GUI action prediction |
+| GUI Odyssey | 移动端跨 app 任务 + 屏幕历史 | 下一步动作 | 跨 app mobile navigation |
+| GUIAct | GUI 状态 + 指令 + 历史动作 | 下一步动作 | 通用 GUI interaction 学习 |
+| AgentSynth | 合成 GUI 任务和轨迹 | 下一步动作 / 动作链 | 合成数据增强 GUI agent 训练 |
+| GUI-Libra-81K | GUI 状态 + reasoning prompt | reasoning + action | 训练 native GUI agent 推理和行动 |
+| GUI-ReWalk | 重走 / 自动生成的 GUI 轨迹 | 校正后的动作链 | 大规模生成可训练轨迹 |
+
+```json
+{
+  "dataset": "AitW",
+  "input": {
+    "task": "Search for weather in Shanghai",
+    "screen": "android_step_03.png",
+    "history": [
+      "open_app('Chrome')",
+      "tap(516, 142)",
+      "type('weather')"
+    ]
+  },
+  "target": {
+    "next_action": {
+      "type": "type",
+      "text": " Shanghai"
+    }
+  }
+}
+```
+
+```json
+{
+  "dataset": "AndroidControl",
+  "input": {
+    "high_level_instruction": "Order a coffee for pickup",
+    "low_level_instruction": "Tap the search field and enter latte",
+    "screen": "coffee_app_home.png"
+  },
+  "target": {
+    "next_action": {
+      "type": "tap",
+      "point": [428, 188]
+    }
+  }
+}
+```
+
+```json
+{
+  "dataset": "AitZ",
+  "input": {
+    "task": "Send a message to Alex",
+    "screen": "messages_contacts.png",
+    "history": ["open_app('Messages')"],
+    "action_thought": "Need to find the recipient first."
+  },
+  "target": {
+    "next_action": "tap_contact('Alex')"
+  }
+}
+```
+
+```json
+{
+  "dataset": "Mind2Web",
+  "input": {
+    "task": "Find a refundable hotel room for two guests",
+    "html": "<button id='guests'>Guests</button>",
+    "previous_actions": ["click(destination_input)", "type('Boston')"]
+  },
+  "target": {
+    "operation": "click",
+    "element_id": "guests"
+  }
+}
+```
+
+```json
+{
+  "dataset": "Multimodal-Mind2Web",
+  "input": {
+    "task": "Sort the search results by lowest price",
+    "screenshot": "travel_results.png",
+    "dom_candidates": ["sort_dropdown", "filter_panel", "price_card_1"]
+  },
+  "target": {
+    "operation": "click",
+    "element": "sort_dropdown"
+  }
+}
+```
+
+```json
+{
+  "dataset": "OmniAct",
+  "input": {
+    "platform": "desktop",
+    "task": "Create a new folder named invoices",
+    "screenshot": "file_manager.png",
+    "history": []
+  },
+  "target": {
+    "next_action": "right_click(620, 410)"
+  }
+}
+```
+
+```json
+{
+  "dataset": "GUI Odyssey",
+  "input": {
+    "task": "Share the latest photo from Gallery to a chat app",
+    "current_app": "Gallery",
+    "screen": "gallery_recent.png",
+    "history": ["open_app('Gallery')"]
+  },
+  "target": {
+    "next_action": "tap_share_button"
+  }
+}
+```
+
+```json
+{
+  "dataset": "GUIAct",
+  "input": {
+    "task": "Turn on dark mode",
+    "screen": "settings_display.png",
+    "history": ["tap('Settings')", "tap('Display')"]
+  },
+  "target": {
+    "action": {
+      "type": "tap",
+      "target": "Dark theme switch"
+    }
+  }
+}
+```
+
+```json
+{
+  "dataset": "AgentSynth",
+  "input": {
+    "synthetic_task": "Add milk to the grocery list",
+    "screen": "notes_app.png",
+    "generated_history": ["tap(new_note)", "type('Grocery list')"]
+  },
+  "target": {
+    "next_action": "type('\\nMilk')"
+  }
+}
+```
+
+```json
+{
+  "dataset": "GUI-Libra-81K",
+  "input": {
+    "task": "Export this document as PDF",
+    "screen": "word_processor_file_menu.png",
+    "reasoning_prompt": "Decide the next UI action."
+  },
+  "target": {
+    "reasoning": "The export option is under the File menu.",
+    "action": "click('Export as PDF')"
+  }
+}
+```
+
+```json
+{
+  "dataset": "GUI-ReWalk",
+  "input": {
+    "task": "Repeat the successful checkout trajectory",
+    "screen": "checkout_payment.png",
+    "replayed_prefix": ["tap(cart)", "tap(checkout)", "type(address)"]
+  },
+  "target": {
+    "corrected_next_action": "tap('Place order')"
+  }
+}
+```
+
+---
+
+## 4. 在线 GUI Agent Benchmark / 真实环境执行
+
+| Benchmark | 样例输入 | 样例检查 | 评估目标 |
+|-----------|----------|----------|----------|
+| OSWorld | 初始桌面环境 + 用户任务 | 文件、应用状态或脚本断言 | 真实电脑任务完成率 |
+| OSWorld-Verified | 修订后的 OSWorld 任务 | 更严格、可复现的检查逻辑 | 更可信的 desktop agent 评估 |
+| AndroidWorld | Android 环境 + app 任务 | app 状态、文本、控件状态 | 移动端真实任务完成率 |
+| A3 / Android Agent Arena | Android arena 任务 | 环境状态自动判定 | 移动端 agent 在线对比 |
+| SPA-Bench | 单页 Web 应用 + 任务 | 前端状态、URL、表单值 | SPA 场景任务执行 |
+| WebArena | 多网站环境 + 用户任务 | 数据库 / 页面状态断言 | 网页 agent 任务完成率 |
+| VisualWebArena | 视觉网页任务 + 截图 | 页面状态 + 视觉目标完成 | 视觉增强网页任务执行 |
+| MiniWoB++ | 小型浏览器交互任务 | DOM 状态或 reward | 浏览器控制和强化学习任务 |
+| WebLINX | 浏览器交互历史 + 任务 | 下一步动作或完成状态 | 真实浏览器轨迹学习 |
+| WorkArena | 企业 Web 应用任务 | 工作流对象状态 | enterprise workflow agent 评估 |
+| WindowsAgentArena | Windows 桌面任务 | 系统状态 / 应用状态 | Windows computer-use 评估 |
+| AutoGUI-v2 | GUI 功能理解 + 交互结果问题 | 交互后状态 / 结果预测 | 深层 GUI 功能理解和转移逻辑 |
+| GUI-CEval | 中文 GUI 分层任务 | grounding、offline、online 子分数 | 中文 GUI agent 综合评测 |
+
+```json
+{
+  "benchmark": "OSWorld",
+  "task": "Create a file named report.txt on the Desktop and write 'done' inside it.",
+  "initial_state": {
+    "os": "Ubuntu",
+    "apps": ["Files", "Text Editor"]
+  },
+  "evaluation": {
+    "check": "file_exists('~/Desktop/report.txt') && file_contains('done')"
+  }
+}
+```
+
+```json
+{
+  "benchmark": "OSWorld-Verified",
+  "task": "Change the spreadsheet cell B2 to 42 and save the file.",
+  "initial_state": {
+    "app": "LibreOffice Calc",
+    "file": "budget.ods"
+  },
+  "evaluation": {
+    "check": "spreadsheet_cell_equals('budget.ods', 'B2', '42')"
+  }
+}
+```
+
+```json
+{
+  "benchmark": "AndroidWorld",
+  "task": "Create a calendar event tomorrow at 9 AM called team sync.",
+  "initial_state": {
+    "device": "Android emulator",
+    "app": "Calendar"
+  },
+  "evaluation": {
+    "check": "calendar_event_exists(title='team sync', time='09:00')"
+  }
+}
+```
+
+```json
+{
+  "benchmark": "A3",
+  "task": "Find the cheapest available ride option and select it.",
+  "environment": "Android app arena",
+  "evaluation": {
+    "success_condition": "selected_option == cheapest_option"
+  }
+}
+```
+
+```json
+{
+  "benchmark": "SPA-Bench",
+  "task": "Filter the dashboard to failed jobs and open the latest one.",
+  "initial_url": "http://local-app/jobs",
+  "evaluation": {
+    "check": "url_contains('/jobs/') && filter_state == 'failed'"
+  }
+}
+```
+
+```json
+{
+  "benchmark": "WebArena",
+  "task": "Add the cheapest compatible monitor to the shopping cart.",
+  "sites": ["shopping", "forum", "wiki"],
+  "evaluation": {
+    "check": "cart_contains(category='monitor', compatible=true, cheapest=true)"
+  }
+}
+```
+
+```json
+{
+  "benchmark": "VisualWebArena",
+  "task": "Choose the product whose image shows a red backpack.",
+  "input": {
+    "webpage": "shopping_results",
+    "visual_goal": "red backpack"
+  },
+  "evaluation": {
+    "check": "selected_product.visual_attributes.includes('red backpack')"
+  }
+}
+```
+
+```json
+{
+  "benchmark": "MiniWoB++",
+  "task": "Click the second blue button.",
+  "environment": "browser mini task",
+  "evaluation": {
+    "reward": 1,
+    "condition": "clicked(target_button)"
+  }
+}
+```
+
+```json
+{
+  "dataset": "WebLINX",
+  "input": {
+    "task": "Book a table for two tonight",
+    "browser_history": ["navigate(restaurant_site)", "click(reservation)"],
+    "current_dom": ["date_input", "party_size_select", "time_dropdown"]
+  },
+  "target": {
+    "next_action": "select(party_size_select, '2')"
+  }
+}
+```
+
+```json
+{
+  "benchmark": "WorkArena",
+  "task": "Assign the newest high-priority ticket to Alice.",
+  "app": "enterprise_service_desk",
+  "evaluation": {
+    "check": "ticket(priority='high', newest=true).assignee == 'Alice'"
+  }
+}
+```
+
+```json
+{
+  "benchmark": "WindowsAgentArena",
+  "task": "Set the default browser to Edge.",
+  "initial_state": {
+    "os": "Windows",
+    "app": "Settings"
+  },
+  "evaluation": {
+    "check": "default_browser == 'Edge'"
+  }
+}
+```
+
+```json
+{
+  "benchmark": "AutoGUI-v2",
+  "input": {
+    "screenshot_before": "settings_before.png",
+    "candidate_action": "toggle('Airplane mode')",
+    "question": "What user-visible change should happen after this action?"
+  },
+  "target": {
+    "interaction_result": "Airplane mode becomes enabled and wireless connections are disabled."
+  }
+}
+```
+
+```json
+{
+  "benchmark": "GUI-CEval",
+  "input": {
+    "language": "zh",
+    "task_type": "grounding",
+    "screenshot": "mobile_payment.png",
+    "instruction": "点击确认支付按钮"
+  },
+  "target": {
+    "bbox": [688, 1520, 1012, 1612],
+    "score_dimension": "grounding"
+  }
+}
+```
+
+---
+
+## 5. 统一训练格式建议
+
+如果把这些数据合并成一个 GUI agent 训练集，可以先统一成三种 record：
+
+```json
+{
+  "type": "grounding",
+  "platform": "mobile",
+  "image": "screen.png",
+  "instruction": "点击搜索框",
+  "target": {
+    "bbox": [32, 88, 712, 152],
+    "point": [372, 120]
+  }
+}
+```
+
+```json
+{
+  "type": "trajectory",
+  "platform": "web",
+  "task": "搜索并打开第一条结果",
+  "observation": {
+    "screenshot": "step_04.png",
+    "dom": ["search_box", "result_1", "result_2"]
+  },
+  "history": ["type('GUI agent')", "press('Enter')"],
+  "target": {
+    "next_action": "click(result_1)"
+  }
+}
+```
+
+```json
+{
+  "type": "online_eval",
+  "platform": "desktop",
+  "task": "把文件重命名为 final.pdf",
+  "initial_state": "workspace_snapshot_001",
+  "evaluation": {
+    "success_check": "file_exists('final.pdf')"
+  }
+}
+```
+
+---
+
+## 6. 选型速查
+
+| 目标 | 优先数据集 |
+|------|------------|
+| 训练“看图点哪里” | ScreenSpot、ScreenSpot-V2、ScreenSpot-Pro、UI-E2I、UI-Vision、AMEX |
+| 训练“下一步怎么做” | AitW、AndroidControl、AitZ、Mind2Web、Multimodal-Mind2Web、OmniAct、GUI Odyssey、GUIAct |
+| 评估“整件事能不能完成” | OSWorld、AndroidWorld、A3、WebArena、VisualWebArena、SPA-Bench、WindowsAgentArena |
+| 做 mobile-use | Rico、AitW、AndroidControl、AMEX、GUI Odyssey、AndroidWorld |
+| 做 browser-use | Mind2Web、Multimodal-Mind2Web、MiniWoB++、WebLINX、WebArena、VisualWebArena |
+| 做 computer-use | OSWorld、ScreenSpot-Pro、OmniAct、WorkArena、WindowsAgentArena、OSWorld-G |

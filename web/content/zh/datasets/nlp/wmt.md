@@ -1,3 +1,8 @@
+---
+title: "WMT (Workshop on Machine Translation)"
+description: "WMT 是机器翻译领域最具影响力的国际评测竞赛，自 2006 年起每年举办。WMT 数据集提供多个语言对的双语句子，用于评估机器翻译系统的性能。常用的任务包括 WMT14 英德、英法翻译，以及后续年份的多语言翻译任务。WMT 数据集规模从早期的数万句对发展到近年来的数千万句对，评估指标主要采用 BLEU (Bilingual Evaluation…"
+---
+
 # WMT (Workshop on Machine Translation)
 
 ## 数据集简介

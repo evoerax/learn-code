@@ -1,3 +1,8 @@
+---
+title: "EpicKitchen"
+description: "EpicKitchen 是由剑桥大学发布的以自我视角（egocentric）视频动作识别数据集，是具身人工智能研究的重要基准。该数据集包含 432 名参与者在厨房环境中录制的第一视角视频，涵盖 125 种动作类别（如拿取、放置、切碎、倒出等）。视频总时长约 55 小时，包含 396,152 个动作片段。EpicKitchen…"
+---
+
 # EpicKitchen
 
 ## 数据集简介

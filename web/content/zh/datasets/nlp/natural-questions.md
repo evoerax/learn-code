@@ -1,3 +1,8 @@
+---
+title: "Natural Questions (NQ)"
+description: "Natural Questions 是由 Google Brain 团队于 2019 年发布的大规模真实问答数据集，旨在推动端到端问答系统研究。与传统从维基百科构建的问答数据集不同，Natural Questions 的问题和答案均来源于真实用户查询，数据规模为 30 万个匿名化聚合问题，每个问题附带 5…"
+---
+
 # Natural Questions (NQ)
 
 ## 数据集简介

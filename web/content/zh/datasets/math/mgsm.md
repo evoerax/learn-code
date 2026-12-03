@@ -1,3 +1,8 @@
+---
+title: "MGSM (Multilingual Grade School Math)"
+description: "MGSM 是 Google Research 于 2023 年发布的多语言小学数学推理基准，专门用于评估大型语言模型在数学推理方面的跨语言能力。该数据集包含 250+ 道小学数学应用题，涵盖 10 种不同语言（包括英语、中文、日语、德语、法语、西班牙语、俄语、泰语、孟加拉语、斯瓦希里语）。每道题目都经过专业翻译人员的多轮翻译和验证，确保语言表达的自然性和数学…"
+---
+
 # MGSM (Multilingual Grade School Math)
 
 ## 数据集简介

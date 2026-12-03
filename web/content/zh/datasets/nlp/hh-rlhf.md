@@ -1,3 +1,8 @@
+---
+title: "HH-RLHF"
+description: "HH-RLHF（Human Preference Data for RLHF）是由 Anthropic 创建的人类偏好数据集，用于训练基于人类反馈的强化学习（RLHF）模型。该数据集包含约 16 万条人类偏好对比数据，涵盖有用性（Helpfulness）和无害性（Harmlessness）两个维度的评估。每条数据由两个 AI…"
+---
+
 # HH-RLHF
 
 ## 数据集简介

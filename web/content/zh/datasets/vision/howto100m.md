@@ -1,3 +1,8 @@
+---
+title: "HowTo100M"
+description: "HowTo100M 是由 Meta AI Research（当时的 Facebook AI Research）于 2019 年发布的大规模 instructional video 数据集，包含从 YouTube 采集的 136M 个视频片段及其对应的 narrated step-by-step 字幕文本。这些视频涵盖 12,231 个不同的活动类别，总时长约…"
+---
+
 # HowTo100M
 
 ## 数据集简介

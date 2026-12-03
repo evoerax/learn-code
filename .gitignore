@@ -12,3 +12,9 @@
 # Env
 .env.local
 .env.*.local
+
+# Local agent/runtime state
+.claude/settings.local.json
+
+# Guard against unexpanded path placeholders
+/$HOME/

@@ -1,3 +1,8 @@
+---
+title: "PIQA (Physical Interaction Question Answering)"
+description: "PIQA 是一个评估物理常识推理的数据集，包含 16,000+ 个问题，测试模型对日常物理交互的理解。每个问题涉及物体属性（如可燃性、导电性）和操作顺序的常识性判断。由纽约大学和艾伦人工智能研究所于 2019 年发布，旨在弥补现有 NLP 基准在物理常识方面的不足。"
+---
+
 # PIQA (Physical Interaction Question Answering)
 
 ## 数据集简介

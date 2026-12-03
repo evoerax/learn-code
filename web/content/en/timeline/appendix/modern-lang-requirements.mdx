@@ -1,0 +1,359 @@
+---
+title: What Makes a Modern Programming Language
+description: "What does it take for something to qualify as a \"modern programming language\"?"
+---
+
+# What Makes a Modern Programming Language
+
+What does it take for something to qualify as a "modern programming language"?
+
+Turing completeness is the starting point — but it's nowhere near sufficient.
+
+---
+
+## Layer 1: Turing Completeness
+
+**Turing completeness** is the theoretical minimum bar.
+
+A system is Turing complete if:
+
+```text
+It can simulate any Turing machine,
+meaning it can compute anything that is computable,
+given enough time and memory.
+```
+
+The minimum capabilities required:
+
+```text
+Conditional branching (if/else or equivalent)
+Looping or recursion (potentially infinite)
+Readable/writable storage (variables or memory)
+```
+
+This bar is surprisingly low. Many unexpected things are Turing complete:
+
+```text
+C                          Turing complete (obviously)
+Python                     Turing complete (obviously)
+SQL (with recursive CTEs)  Turing complete
+Regex (with backreferences) Turing complete (some dialects)
+Conway's Game of Life      Turing complete
+Minecraft redstone circuits Turing complete
+PowerPoint animation triggers Turing complete (proven)
+Magic: The Gathering        Turing complete (proven)
+```
+
+And some things are **not** Turing complete:
+
+```text
+HTML (markup, no logic)
+CSS (standard CSS can't do general computation)
+Regular expressions (standard POSIX, no backreferences)
+Finite state machines (no unbounded storage)
+```
+
+### Why PowerPoint Is Turing Complete
+
+This was formally proven in 2017.
+
+PowerPoint has a feature called Action Settings: you can configure a shape so that clicking it jumps to a specific slide. Combined with animation triggers, you can make the jump conditional on the current state.
+
+Using these features, you can construct:
+
+```text
+Slides           → memory cells (store state)
+Hyperlinks       → conditional branching (if/else)
+Cyclic slide loops → loops
+Animation triggers → read/write operations
+```
+
+Combine enough slides and you can simulate any computation.
+
+This doesn't mean PowerPoint is good for programming. It means: **the bar for Turing completeness is surprisingly low — you only need the most basic "branch + jump + state," with no need for a language, syntax, or compiler**.
+
+---
+
+### Why Magic: The Gathering Is Turing Complete
+
+Magic: The Gathering is a trading card game with an elaborate rules system.
+
+In 2019, three researchers (Alex Churchill, Stella Biderman, and Austin Herrick) published a paper proving that the Magic rules engine is Turing complete.
+
+The core idea:
+
+```text
+Construct a specific board state (specific cards in specific positions)
+The rule interactions between those cards can simulate read, write, and move operations of a Turing machine
+The game's rules engine becomes a virtual computer
+```
+
+Key cards in the proof included:
+
+```text
+Rotlung Reanimator   → generate/modify game elements (write)
+Xathrid Necromancer  → conditional triggers (branching)
+Specific enchantments → encode state (storage)
+```
+
+With a carefully designed board state, the game's automatic trigger chains can execute arbitrary computation — the players don't even need to make decisions anymore. The game just runs.
+
+Again: this doesn't mean Magic is a programming language. It means **any system with sufficiently complex rules — as long as it can express branching, looping, and state — can accidentally become Turing complete**.
+
+---
+
+### What This Tells Us
+
+Both examples illustrate something counterintuitive:
+
+```text
+Turing complete ≠ "this is a programming language"
+Turing complete ≠ "this system is suitable for programming"
+Turing complete = "it can theoretically compute anything computable"
+```
+
+So Turing completeness means "can compute" — not "is useful."
+
+---
+
+## Layer 2: Practical Usability
+
+After Turing completeness, a language needs to be **actually usable**:
+
+### Input and Output
+
+A Turing-complete system with no I/O is a toy.
+
+```text
+Read user input
+Write to files / network
+Print to screen
+Interact with the OS
+```
+
+### Reasonable Performance
+
+Brainfuck is Turing complete. Nobody ships production software in it.
+
+Practical languages need:
+
+```text
+Reasonable execution speed
+Reasonable memory efficiency
+Reasonable startup time
+```
+
+### Error Handling
+
+Programs fail. Languages need ways to deal with it:
+
+```text
+Exceptions
+Error return codes
+Result / Option types
+panic / recover
+```
+
+Without error handling, writing robust programs is nearly impossible.
+
+---
+
+## Layer 3: Core Capabilities of Modern Languages
+
+### Type System
+
+Type systems catch errors before runtime.
+
+```text
+Static typing:    Java, C, Rust, Go, TypeScript
+Dynamic typing:   Python, JavaScript, Ruby, PHP
+Gradual typing:   TypeScript, Python (type hints)
+Strong typing:    Rust, Haskell
+Weak typing:      JavaScript (1 + "1" = "11")
+```
+
+The modern trend:
+
+```text
+Static typing + type inference (you don't write types everywhere)
+Examples: Rust, Go, Kotlin, Swift
+```
+
+### Memory Management
+
+Every language must handle memory somehow:
+
+| Approach | Languages | Trade-off |
+|---|---|---|
+| Manual | C, C++ | Fastest, most dangerous |
+| Garbage collection | Java, Python, Go, JS | Convenient, GC pauses |
+| Ownership system | Rust | No GC, no manual, compile-time safety |
+| Reference counting | Swift, Python (assist) | Deterministic, circular reference risk |
+
+Memory-unsafe languages (like C) are prone to:
+
+```text
+Buffer overflows
+Use-after-free
+Double free
+Memory leaks
+```
+
+These underlie the majority of historical security vulnerabilities.
+
+### Concurrency Model
+
+Almost every modern program needs concurrency:
+
+```text
+Threads:      Java, C++, Go (goroutines)
+Event loop:   JavaScript (Node.js), Python (asyncio)
+Actor model:  Erlang, Elixir, Scala (Akka)
+CSP:          Go (channels)
+async/await:  Rust, Python, C#, JavaScript
+```
+
+A language without a reasonable concurrency model is severely limited in modern server-side development.
+
+### Abstraction Capability
+
+Languages need to let you organize and reuse code:
+
+```text
+Functions / procedures
+Classes / structs
+Interfaces / traits / protocols
+Generics / templates
+Higher-order functions / closures
+Modules / packages
+```
+
+Languages without abstraction (like early assembly) can't scale to large systems.
+
+---
+
+## Layer 4: Engineering Capability
+
+Languages used in production also need:
+
+### Package Management
+
+```text
+Python  → pip / venv / pyproject.toml
+Node.js → npm / pnpm / yarn / package.json
+Rust    → Cargo / crates.io
+Go      → go mod / pkg.go.dev
+Java    → Maven / Gradle
+```
+
+Without a package manager, reusing code is painful.
+
+### Standard Library
+
+The built-in standard library determines "batteries included" capability:
+
+```text
+File I/O
+Networking
+String manipulation
+Date / time
+Math
+Regular expressions
+JSON / XML parsing
+Cryptography
+```
+
+The richer the standard library, the less you depend on third-party packages.
+
+### Toolchain
+
+```text
+Build tools
+Test framework
+Formatter
+Linter / static analysis
+Documentation generator
+Debugger
+Language server (LSP)
+```
+
+A poor toolchain makes the development experience miserable even if the language itself is well-designed.
+
+### Cross-platform Support
+
+```text
+Runs on Linux / macOS / Windows
+Or compiles to multiple CPU architectures
+```
+
+---
+
+## Layer 5: Ecosystem and Community
+
+Finally, whether a language actually gets adopted depends on:
+
+```text
+Volume and quality of third-party libraries
+Active community
+Learning resources
+Job market
+Industrial adoption
+```
+
+None of this is measurable by Turing completeness — yet it often determines a language's fate.
+
+---
+
+## A Full Comparison
+
+| Criterion | Brainfuck | C | Python | Rust |
+|---|---|---|---|---|
+| Turing complete | ✓ | ✓ | ✓ | ✓ |
+| Practical I/O | △ | ✓ | ✓ | ✓ |
+| Error handling | ✗ | △ | ✓ | ✓ |
+| Type system | ✗ | Static, weak | Dynamic, strong | Static, strong |
+| Memory safety | ✗ | ✗ | GC | Ownership |
+| Concurrency | ✗ | Threads (unsafe) | asyncio / threads | async / threads (safe) |
+| Abstraction | ✗ | Functions / structs | Classes / closures / generics | Traits / generics / closures |
+| Package manager | ✗ | ✗ | pip | Cargo |
+| Ecosystem | ✗ | Vast (systems) | Enormous (AI / science) | Fast-growing |
+
+---
+
+## Why HTML / CSS Aren't Programming Languages
+
+A classic debate.
+
+HTML is a **markup language**, not a programming language:
+
+```text
+It describes structure, not computation
+No variables
+No conditional branching
+No loops
+Not Turing complete
+```
+
+CSS is a **stylesheet language**:
+
+```text
+Standard CSS is not Turing complete
+But CSS + HTML (using checkbox tricks) can implement finite state machines
+CSS preprocessors like Sass/Less add variables and logic, bringing them closer to a programming language
+```
+
+So "is it a programming language" and "is it Turing complete" are related but not identical questions.
+
+---
+
+## Summary
+
+```text
+Turing complete  → can compute anything computable (minimum bar)
+Practical        → also needs I/O, error handling, reasonable performance
+Modern           → also needs type system, memory management, concurrency, abstraction
+Engineering-ready → also needs package management, stdlib, toolchain, cross-platform
+Successful       → also needs ecosystem, community, and job market support
+```
+
+Turing completeness is a necessary condition, not a sufficient one. A widely adopted modern programming language requires theoretical completeness stacked with substantial engineering capability and accumulated ecosystem.

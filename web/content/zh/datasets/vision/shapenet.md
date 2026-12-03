@@ -1,3 +1,8 @@
+---
+title: "ShapeNet"
+description: "ShapeNet 是 Princeton University 和 Stanford University 等机构于 2015 年发布的大规模 3D 形状仓库，旨在为 3D 形状的理解、生成和操作研究提供标准化数据支撑。该数据集包含超过 300 万个 3D 模型，涵盖了 55…"
+---
+
 # ShapeNet
 
 ## 数据集简介

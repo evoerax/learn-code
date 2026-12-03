@@ -1,3 +1,8 @@
+---
+title: "HELM (Holistic Evaluation of Language Models)"
+description: "HELM 是由斯坦福大学 CRFM（基础模型研究中心）于 2022 年发布的大规模语言模型综合评估框架。该框架系统性地评估了 30 多个主流大语言模型在 42 个基准任务上的表现，涵盖准确性、校准性、鲁棒性、公平性等多个维度。HELM 采用了分层评估体系，不仅关注最终性能指标，还评估模型的不确定性估计和社会偏见问题。其设计理念是提供透明、标准化的 LLM…"
+---
+
 # HELM (Holistic Evaluation of Language Models)
 
 ## 数据集简介

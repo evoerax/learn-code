@@ -1,3 +1,8 @@
+---
+title: "CLIP (Contrastive Language-Image Pre-Training)"
+description: "CLIP 是 OpenAI 于 2021 年发布的大规模图像-文本对比学习数据集，包含 4 亿对从互联网上收集的图像-文本对。这些数据通过简单的文本查询从多个公开数据源获取，涵盖了各种图像类型和描述风格。CLIP…"
+---
+
 # CLIP (Contrastive Language-Image Pre-Training)
 
 ## 数据集简介

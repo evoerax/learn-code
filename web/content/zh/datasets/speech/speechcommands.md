@@ -1,3 +1,8 @@
+---
+title: "SpeechCommands"
+description: "SpeechCommands 是 Google 发布的语音命令识别数据集，专门用于关键词检测（Keyword Spotting）任务。数据集包含 35 个常用英语语音命令词，如 \"yes\", \"no\", \"up\", \"down\", \"left\", \"right\", \"stop\", \"go\" 等，以及静音和未知类别。数据集采集自约 2,600 名说话人，总计约…"
+---
+
 # SpeechCommands
 
 ## 数据集简介

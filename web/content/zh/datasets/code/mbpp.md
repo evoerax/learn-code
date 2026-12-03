@@ -1,3 +1,8 @@
+---
+title: "MBPP (Mostly Basic Python Programming)"
+description: "MBPP 是由 Google Research 于 2021 年发布的 Python 编程基准数据集，包含 974 个 Python 编程问题，旨在评估语言模型的基础编程能力。所有问题都经过人工验证，确保存在唯一正确答案。问题涵盖基本数据结构操作、字符串处理、数学计算等基础编程任务，每个问题都包含完整的函数签名、docstring…"
+---
+
 # MBPP (Mostly Basic Python Programming)
 
 ## 数据集简介

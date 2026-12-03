@@ -1,3 +1,8 @@
+---
+title: "Criteo (Display Advertising Dataset)"
+description: "Criteo 数据集是全球最大的展示广告平台 Criteo 发布的点击率预测基准数据集。该数据集最初于 2014 年发布用于 Kaggle 竞赛，包含约 4500 万条用户广告交互记录，每条记录包含 13 个整数特征和 26 个类别特征，用于预测用户是否会点击广告。Criteo 数据集是推荐系统和 CTR…"
+---
+
 # Criteo (Display Advertising Dataset)
 
 ## 数据集简介

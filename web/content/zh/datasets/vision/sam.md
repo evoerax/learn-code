@@ -1,3 +1,8 @@
+---
+title: "SAM (Segment Anything Model) 分割数据集"
+description: "SA-1B（Segment Anything 1-Billion）是由 Meta AI 研究团队发布的大规模图像分割数据集，旨在为图像分割任务提供前所未有的规模和多样性。该数据集包含约 1100 万张高分辨率图像和超过 10 亿个高质量分割掩码，这些掩码由 SAM 模型自动生成并经过精心设计的数据管道筛选确保质量。SA-1B…"
+---
+
 # SAM (Segment Anything Model) 分割数据集
 
 ## 数据集简介

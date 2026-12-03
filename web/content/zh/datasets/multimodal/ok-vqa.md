@@ -1,3 +1,8 @@
+---
+title: "OK-VQA"
+description: "OK-VQA（Outside Knowledge Visual Question Answering）是由纽约大学和 Facebook AI 研究院发布的视觉问答数据集，是 VQAv2 的进阶版本，专门评估模型需要外部知识才能回答的视觉问题。该数据集包含 14,055 个需要图像以外知识的问题，涵盖食物、艺术、地理、科学等 20 多个知识领域。OK-VQA…"
+---
+
 # OK-VQA
 
 ## 数据集简介

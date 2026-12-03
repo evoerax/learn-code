@@ -1,3 +1,8 @@
+---
+title: "HOTPOTQA"
+description: "HOTPOTQA 是由 Stanford AI Lab 和 UMass Amherst 于 2018 年联合发布的多跳推理问答数据集，包含 112,779 个问答对。该数据集的核心特点是问题需要模型跨越多个文档进行推理才能找到答案，而非简单地在一个文档中匹配关键词。每个问题都附带支撑文档（supporting…"
+---
+
 # HOTPOTQA
 
 ## 数据集简介

@@ -1,3 +1,8 @@
+---
+title: "Fashion-MNIST"
+description: "Fashion-MNIST 是一个用于替代 MNIST 的时尚商品图像分类数据集，由 Zalando Research 于 2017 年发布。该数据集包含 70,000 张 28×28 像素的灰度时尚商品图像，涵盖 10 个类别，包括 T 恤、裤子、套头衫、裙子、外套、凉鞋、衬衫、运动鞋、包和靴子。每个类别 7,000 张图像，其中 60,000…"
+---
+
 # Fashion-MNIST
 
 ## 数据集简介

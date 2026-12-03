@@ -1,3 +1,8 @@
+---
+title: "SWAG (Situations With Adversarial Generations)"
+description: "SWAG 是一个大规模对抗性生成的常识推理数据集，包含 113,000 个多项选择题，评估模型对视频字幕中描述的场景进行常识推理的能力。每个问题提供四个选项，测试模型理解物体交互、事件顺序和日常物理常识的能力。由纽约大学和华盛顿大学于 2018 年发布，是评估语言模型常识推理能力的重要基准。"
+---
+
 # SWAG (Situations With Adversarial Generations)
 
 ## 数据集简介

@@ -1,0 +1,163 @@
+---
+title: AST & Bytecode
+description: "AST and bytecode are not Python-specific concepts. They are universal concepts found in compilers, interpreters, and language runtimes. Python simply happens to use them too."
+---
+
+# AST & Bytecode
+
+AST and bytecode are not Python-specific concepts. They are universal concepts found in compilers, interpreters, and language runtimes. Python simply happens to use them too.
+
+## The General Compilation Pipeline
+
+```text
+Source code
+↓
+Lexing / Parsing
+↓
+AST
+↓
+Semantic analysis / Optimization
+↓
+IR / Bytecode / Machine code
+↓
+Execution
+```
+
+Different languages take different paths through this pipeline.
+
+---
+
+## AST: Used by Almost Every Language
+
+AST = Abstract Syntax Tree. Any tool that needs to "understand code structure" typically begins by parsing source code into an AST.
+
+| Language | Has AST |
+|---|---|
+| Python | ✓ |
+| JavaScript | ✓ |
+| TypeScript | ✓ |
+| Java | ✓ |
+| Go | ✓ |
+| Rust | ✓ |
+| C / C++ | ✓ |
+| Swift | ✓ |
+| Kotlin | ✓ |
+
+For example, in JavaScript:
+
+```js
+const x = 1 + 2
+```
+
+Parses into something like:
+
+```text
+VariableDeclaration
+└── VariableDeclarator
+    ├── Identifier: x
+    └── BinaryExpression
+        ├── Literal: 1
+        ├── Operator: +
+        └── Literal: 2
+```
+
+This is why ESLint, Prettier, Babel, and the TypeScript compiler all rely heavily on ASTs.
+
+---
+
+## Bytecode: Not Python-Specific Either
+
+Bytecode is "intermediate instructions executed by a virtual machine."
+
+| Language | Bytecode | Execution |
+|---|---|---|
+| Python | CPython bytecode | Python VM |
+| Java | JVM bytecode | JVM / JIT |
+| Kotlin | JVM bytecode | JVM / JIT |
+| Scala | JVM bytecode | JVM / JIT |
+| Clojure | JVM bytecode | JVM / JIT |
+| C# | CIL / IL | .NET CLR / JIT |
+| F# | CIL / IL | .NET CLR / JIT |
+| JavaScript | Engine-internal bytecode | V8 / SpiderMonkey / JSC |
+| Lua | Lua bytecode | Lua VM |
+| Ruby | YARV bytecode | Ruby VM |
+| PHP | Zend opcodes | PHP engine |
+| WebAssembly | WASM bytecode | Browser / runtime |
+
+---
+
+## Can You See the Bytecode?
+
+Languages expose their bytecode to varying degrees.
+
+**Python** — the standard library ships `dis`:
+
+```python
+import dis
+
+def add(a, b):
+    return a + b
+
+dis.dis(add)
+```
+
+**Java** — use `javap` to disassemble:
+
+```bash
+javac Main.java
+javap -c Main
+```
+
+**.NET** — IL is inspectable with tools like ILSpy or `ildasm`.
+
+**JavaScript** — bytecode is an engine-internal detail not normally visible to developers. V8 compiles JS to internal bytecode first, then JIT-compiles hot paths to machine code.
+
+---
+
+## What About C / C++ / Rust / Go?
+
+These languages don't primarily target a bytecode VM. They compile directly to machine code:
+
+```text
+Source code
+↓
+AST
+↓
+IR (e.g. LLVM IR / SSA IR)
+↓
+Machine code
+↓
+CPU executes directly
+```
+
+C / C++ / Rust typical path:
+
+```text
+Source → AST → LLVM IR → native machine code
+```
+
+Go's compiler also goes through AST, type checking, and SSA before emitting machine code.
+
+They all have ASTs, but their final output is machine code — not a VM bytecode format.
+
+---
+
+## The Three Levels at a Glance
+
+```text
+AST          "Code structure tree" — for compilers and tooling
+Bytecode     "Intermediate instructions" — for virtual machines
+Machine code "Real instructions" — for the CPU
+```
+
+Taking `return a + b` as an example:
+
+| Level | Representation |
+|---|---|
+| AST | `Return → Add(a, b)` |
+| Bytecode | `LOAD a` / `LOAD b` / `ADD` / `RETURN` |
+| Machine code | `mov …` / `add …` / `ret` |
+
+---
+
+**TL;DR: AST is used by virtually every language toolchain. Bytecode is common in VM-based systems — JVM, .NET, Python, Lua, Ruby, PHP, JavaScript engines, and WebAssembly. C / C++ / Rust / Go compile directly to machine code.**

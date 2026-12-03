@@ -12,7 +12,7 @@ description: 主流语言实现「偶数平方和」的写法对照，及 cl100k
 - 使用 **`cl100k_base`** 分词器（与许多 **GPT‑3.5 / GPT‑4** 系 API 相近；本站依赖 `gpt-tokenizer` 计算）。  
 - 对**每个代码块中出现的全部字符**（含缩进、换行、注释）计数，**不包括** Markdown 围栏标签本身。  
 - **用途**：在「把代码喂给模型」时，粗略比较**同样算法**在不同语言里的**表面积**；若换用 `o200k_base` 等，数值会漂移，不宜当作绝对标准。  
-- 表中数字与仓库脚本 `web/scripts/count-appendix-snippets.mjs` 中的字符串严格一致；修改代码后请在 `web` 目录执行 `pnpm run tokens:appendix`（或 `pnpm exec node scripts/count-appendix-snippets.mjs`），将输出对照并回写本文表格。
+- 表中数字直接根据中英文页面的代码块计算，命令也会校验两种语言是否一致；修改示例后请在 `web` 目录执行 `pnpm run tokens:appendix`，并回写两份表格。
 
 ---
 

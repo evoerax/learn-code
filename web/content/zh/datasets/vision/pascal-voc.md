@@ -1,3 +1,8 @@
+---
+title: "Pascal VOC"
+description: "Pascal VOC (Visual Object Classes) 是一个广泛使用的计算机视觉基准数据集，主要用于目标检测、图像分割和动作识别等任务。该数据集包含 20 个前景物体类别（人、动物、车辆、家具等）和 1 个背景类，共 4 个主要任务：分类、检测、分割和动作识别。Pascal VOC 从 2005…"
+---
+
 # Pascal VOC
 
 ## 数据集简介

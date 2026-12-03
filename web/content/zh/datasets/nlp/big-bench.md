@@ -1,3 +1,8 @@
+---
+title: "BIG-bench"
+description: "BIG-bench（Beyond the Imitation Game Benchmark）是由Google Research于2021年发布的超大规模多任务评测基准，包含200余项涵盖语言、逻辑、推理、数学、代码等领域的评测任务。该基准由全球130余个机构的444位作者共同贡献，任务形式包括选择题、问答、文本生成等。BIG-bench旨在评估大型语言模型在…"
+---
+
 # BIG-bench
 
 ## 数据集简介

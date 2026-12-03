@@ -1,3 +1,8 @@
+---
+title: "MS MARCO"
+description: "MS MARCO（Microsoft Machine Reading Comprehension）是微软于 2016 年发布的大规模阅读理解数据集，旨在推动基于真实用户查询的机器阅读理解研究。该数据集规模庞大，包含约 100 万个真实查询及其答案，查询来源于必应（Bing）搜索引擎和 Cortana…"
+---
+
 # MS MARCO
 
 ## 数据集简介

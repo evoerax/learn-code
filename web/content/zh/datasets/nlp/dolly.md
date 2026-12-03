@@ -1,3 +1,8 @@
+---
+title: "Dolly (Databricks Dolly Dataset)"
+description: "Dolly 是由 Databricks 于 2023 年发布的开源指令遵循数据集，旨在训练商用级别的指令遵循语言模型。该数据集包含约 15,000 条由 Databricks 员工编写的指令-响应对，涵盖问答、摘要、内容生成、分类等六种任务类型。与其他使用 GPT 生成的数据集不同，Dolly…"
+---
+
 # Dolly (Databricks Dolly Dataset)
 
 ## 数据集简介

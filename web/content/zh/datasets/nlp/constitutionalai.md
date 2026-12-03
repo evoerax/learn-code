@@ -1,3 +1,8 @@
+---
+title: "Constitutional AI (CAI)"
+description: "Constitutional AI (CAI) 是由 Anthropic 公司于 2022 年发布的一种 AI 训练方法及相关数据集，旨在通过自我改进和人类反馈的结合，使 AI 系统的行为更加有害且符合人类价值观。该数据集的核心思想是让 AI 模型学习一套由人类编写的\"宪法\"（Constitution），其中包含指导 AI 行为的原则和规则。CAI…"
+---
+
 # Constitutional AI (CAI)
 
 ## 数据集简介

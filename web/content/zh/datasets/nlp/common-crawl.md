@@ -1,3 +1,8 @@
+---
+title: "Common Crawl"
+description: "Common Crawl 是由 Common Crawl 基金会于 2007 年发起的大规模网页语料库项目，旨在为互联网研究提供免费、开放的网页数据。该数据集每两个月左右进行一次网络爬取，至今已积累超过 250 亿个网页快照，数据量达数百 TB 至 PB 级别。Common Crawl 是训练大型语言模型（LLM）的关键数据来源之一，被用于…"
+---
+
 # Common Crawl
 
 ## 数据集简介

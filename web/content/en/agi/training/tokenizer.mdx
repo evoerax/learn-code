@@ -1,70 +1,326 @@
 ---
-title: Tokenizer BPE
-description: 'Byte Pair Encoding subword tokenization'
+title: Tokenizer Algorithms
+description: 'Complete guide to tokenization: from word segmentation to subword tokenizers'
 ---
 
-# Tokenizer & BPE
+# Tokenizer Algorithms
 
-Tokenizers convert raw text into token sequences for LLMs.
+Tokenizers convert raw text into token sequences for LLMs. There are two major contexts:
+
+1. **Traditional NLP**: Segmenting sentences into words
+2. **LLM Tokenization**: Encoding text into token IDs for neural networks
 
 ---
 
-## BPE Algorithm
+## 1. Traditional Word Segmentation
+
+### 1.1 Dictionary-Based Matching
+
+Core idea: Match against a dictionary from left-to-right (FMM) or right-to-left (BMM).
 
 ```python
-def learn_bpe(vocab_size=32000):
-    # Start with character-level vocabulary
-    vocab = {chr(i): i for i in range(256)}
-    
-    # Count pairs
-    def get_pairs(word_counts):
-        pairs = defaultdict(int)
-        for word, freq in word_counts.items():
-            symbols = word.split()
-            for i in range(len(symbols) - 1):
-                pairs[(symbols[i], symbols[i+1])] += freq
-        return pairs
-    
-    # Merge most frequent pair until vocab_size
-    while len(vocab) < vocab_size:
-        pairs = get_pairs(word_counts)
-        best = max(pairs, key=pairs.get)
-        vocab[merge(best)] = len(vocab)
-        word_counts = merge_pair(best, word_counts)
-    
-    return vocab
+def forward_max_match(text, dictionary, max_len=10):
+    """Forward Maximum Matching"""
+    result = []
+    i = 0
+    while i < len(text):
+        matched = False
+        for j in range(min(max_len, len(text) - i), 0, -1):
+            word = text[i:i+j]
+            if word in dictionary:
+                result.append(word)
+                i += j
+                matched = True
+                break
+        if not matched:
+            result.append(text[i])
+            i += 1
+    return result
 ```
 
+**Example:**
+```
+研究生命起源
+→ 研究 / 生命 / 起源
+or
+→ 研究生 / 命 / 起源
+```
+
+| Pros | Cons |
+|-------|------|
+| Simple, fast | Poor OOV handling |
+| Easy to implement | Ambiguity issues |
+
 ---
 
-## Tokenization Process
+### 1.2 Statistical Models
+
+Treat word segmentation as sequence labeling.
 
 ```python
-def tokenize(text, vocab):
+# BIO tagging scheme
+# B = beginning of word, I = inside, E = end, S = single char
+
+def segment_bio(text, model):
+    """Use trained model to predict tags"""
+    tags = model.predict(text)  # e.g., ['B', 'E', 'B', 'E', 'B', 'E']
+    return extract_words(text, tags)
+```
+
+Common approaches:
+- **HMM** (Hidden Markov Model)
+- **CRF** (Conditional Random Field)
+- **BiLSTM-CRF**
+
+| Pros | Cons |
+|-------|------|
+| Handles OOV | Needs training data |
+| More flexible | Feature engineering (traditional) |
+
+---
+
+### 1.3 Deep Learning
+
+Modern sequence labeling with neural networks.
+
+```python
+class WordSegmenter(nn.Module):
+    def __init__(self, vocab_size, embed_dim=256, hidden_dim=256):
+        super().__init__()
+        self.embedding = nn.Embedding(vocab_size, embed_dim)
+        self.lstm = nn.LSTM(embed_dim, hidden_dim, bidirectional=True)
+        self.fc = nn.Linear(hidden_dim * 2, num_tags)
+
+    def forward(self, x):
+        embed = self.embedding(x)
+        out, _ = self.lstm(embed)
+        return self.fc(out)
+```
+
+Modern approaches:
+- **BERT + CRF**
+- **Transformer-based segmentation**
+
+---
+
+## 2. LLM Tokenization
+
+LLM tokenizers don't necessarily segment into "words" — they produce **token IDs**.
+
+### Tokenization Levels
+
+| Level | Example | Pros | Cons |
+|-------|---------|------|------|
+| **Word** | `I / love / ML` | Intuitive | Large vocab, OOV |
+| **Character** | `机 / 器 / 学 / 习` | Small vocab, no OOV | Long sequences |
+| **Subword** | `play / ing` | Balances both | Complex |
+
+---
+
+## 3. Subword Tokenization Algorithms
+
+### 3.1 BPE (Byte Pair Encoding)
+
+**Core idea**: Start with character-level vocabulary, iteratively merge most frequent adjacent pairs.
+
+```python
+def learn_bpe(corpus, vocab_size=32000):
+    # Initialize with character vocabulary
+    vocab = {chr(i): i for i in range(256)}
+
+    # Count word frequencies and split into characters
+    word_counts = {}
+    for word in corpus:
+        word_counts[' '.join(word)] = word_counts.get(' '.join(word), 0) + 1
+
+    # Merge pairs until vocab_size
+    for _ in range(vocab_size - 256):
+        pairs = get_pair_counts(word_counts)
+        most_freq = max(pairs, key=pairs.get)
+
+        # Merge
+        word_counts = merge_pair(most_freq, word_counts)
+        vocab[''.join(most_freq)] = len(vocab)
+
+    return vocab
+
+def tokenize_bpe(text, vocab):
+    """Encode text using learned BPE vocab"""
     tokens = list(text.encode('utf-8'))
-    
     while len(tokens) >= 2:
-        # Find best pair to merge
-        pairs = [(tokens[i], tokens[i+1]) for i in range(len(tokens)-1)]
-        pair_scores = [(vocab.get(pair, 0), i, pair) for i, pair in enumerate(pairs)]
-        best = max(pair_scores, key=lambda x: x[0])[1]
-        
-        if vocab.get(pairs[best], 0) == 0:
+        # Find lowest-frequency pair
+        pair_scores = [(vocab.get(tuple(tokens[i:i+2]), float('inf')), i)
+                      for i in range(len(tokens)-1)]
+        _, idx = min(pair_scores)
+
+        if vocab.get(tuple(tokens[idx:idx+2]), float('inf')) == float('inf'):
             break
-        
-        tokens = tokens[:best] + [merge(pairs[best])] + tokens[best+2:]
-    
+
+        tokens = tokens[:idx] + [tuple(tokens[idx:idx+2])] + tokens[idx+2:]
     return tokens
 ```
 
+**Example:**
+```
+unbelievable → un / believ / able
+internationalization → inter / national / ization
+```
+
+**Used by**: GPT-2, GPT-4, OpenAI models
+
 ---
 
-## Comparison
+### 3.2 Byte-level BPE
 
-| Tokenizer | Vocab Size | Language | Notes |
-|-----------|------------|----------|-------|
-| **GPT-2** | 50,257 | English | BPE |
-| **GPT-4** | ~100K | Multilingual | BPE variant |
-| **Claude** | ~64K | Multilingual | SentencePiece |
-| **Llama** | 32,000 | Multilingual | SentencePiece |
-| **Qwen** | 151,936 | Chinese-heavy | BPE |
+BPE applied at the **byte level**, not character level.
+
+```python
+def byte_level_bpe(text):
+    """Convert text to bytes, then apply BPE"""
+    bytes_seq = list(text.encode('utf-8'))
+    # ... apply BPE merging on bytes
+    return bytes_tokens
+```
+
+**Advantages:**
+- Near-zero OOV (any text can be encoded)
+- Handles code, symbols, special characters robustly
+- Multilingual consistency
+
+**Used by**: GPT-2, GPT-4, many modern LLMs
+
+---
+
+### 3.3 WordPiece
+
+Similar to BPE but with different merge strategy — maximizes **language model likelihood**.
+
+```python
+def wordpiece_score(token1, token2, corpus):
+    """Score based on perplexity improvement"""
+    # WordPiece merges pairs that maximize:
+    # P(tokens) / (P(token1) * P(token2))
+    pass
+
+# Example segmentation:
+"playing" → "play" + "##ing"
+# ## prefix indicates subword that continues previous token
+```
+
+**Key difference from BPE**: Merges based on **perplexity** not raw frequency.
+
+**Used by**: BERT, DistilBERT, Electra
+
+---
+
+### 3.4 Unigram
+
+Inverse approach: Start with large candidate vocabulary, iteratively **remove** less useful tokens.
+
+```python
+def learn_unigram(corpus, vocab_size=32000):
+    # Start with all substrings
+    candidates = generate_all_substrings(corpus)
+
+    # Use EM to find optimal subset
+    while len(candidates) > vocab_size:
+        # Compute loss contribution of each candidate
+        losses = {tok: compute_token_loss(tok, corpus) for tok in candidates}
+        # Remove token with lowest loss increase
+        candidates.remove(min(losses, key=losses.get))
+
+    return candidates
+```
+
+**Often used with**: SentencePiece framework
+
+**Used by**: T5, mBART, XLNet, ALBERT
+
+---
+
+### 3.5 SentencePiece
+
+**Not a separate algorithm** — it's a tokenizer **framework/library** that implements BPE and Unigram models directly on raw text (no language-specific preprocessing).
+
+```python
+# SentencePiece handles languages without spaces naturally
+# e.g., Chinese: "我喜欢机器学习" → "我 / 喜欢 / 机器 / 学习"
+```
+
+**Key features:**
+- Works directly on raw text (no preprocessing)
+- Supports BPE and Unigram
+- Handles any language including Chinese, Japanese
+
+**Used by**: Llama, Mistral, Gemma, many open-source LLMs
+
+---
+
+## 4. Comparison: BPE vs WordPiece vs Unigram
+
+| Aspect | BPE | WordPiece | Unigram |
+|--------|-----|----------|---------|
+| **Merge criterion** | Most frequent pair | Max likelihood | Remove lowest utility |
+| **Direction** | Bottom-up merge | Bottom-up merge | Top-down removal |
+| **Used by** | GPT, OpenAI | BERT family | T5, ALBERT |
+| **Subword prefix** | None | `##` | None |
+
+---
+
+## 5. Tokenizer Comparison for Major LLMs
+
+| Model | Algorithm | Vocab Size | Language |
+|-------|-----------|------------|----------|
+| **GPT-2** | BPE (byte-level) | 50,257 | English |
+| **GPT-4** | BPE variant | ~100K | Multilingual |
+| **BERT** | WordPiece | 30,522 | English |
+| **Llama** | SentencePiece-BPE | 32,000 | Multilingual |
+| **Mistral** | SentencePiece | 32,000 | Multilingual |
+| **Qwen** | BPE | 151,936 | Chinese-heavy |
+| **Claude** | SentencePiece | ~64K | Multilingual |
+
+---
+
+## 6. Chinese Word Segmentation Specifics
+
+Chinese lacks natural word boundaries:
+
+```
+南京市长江大桥
+→ 南京市 / 长江大桥
+or
+→ 南京 / 市长 / 江大桥
+```
+
+**Approaches:**
+- Dictionary matching + statistical models
+- Neural sequence labeling (BERT-CRF)
+- Subword tokenization (SentencePiece handles natively)
+
+---
+
+## 7. Quick Reference
+
+### Traditional NLP Segmentation
+- **Dictionary matching**: FMM, BMM, Bi-directional
+- **Statistical**: HMM, CRF
+- **Deep learning**: BiLSTM-CRF, BERT-CRF
+
+### LLM Tokenization
+- **BPE**: GPT路线，最核心
+- **Byte-level BPE**: 现代LLM很常见
+- **SentencePiece-BPE**: 很多开源LLM
+- **SentencePiece-Unigram**: T5、多语言
+- **WordPiece**: BERT系
+
+---
+
+## 8. One-Sentence Summary
+
+| Context | Focus |
+|---------|-------|
+| **Traditional NLP** | Segment text into "words" |
+| **LLM Tokenization** | Encode text into "token IDs" |
+| **Modern mainstream** | Subword tokenizers (BPE, WordPiece, Unigram) |
+
+The core algorithms for LLMs are essentially **BPE** and **Unigram** variants, with **SentencePiece** being the dominant engineering framework.

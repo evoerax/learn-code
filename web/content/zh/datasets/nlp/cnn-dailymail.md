@@ -1,3 +1,8 @@
+---
+title: "CNN/DailyMail 数据集"
+description: "CNN/DailyMail 是一个大规模文本摘要数据集，由华盖媒体解决方案（Gotenk 等人于 2017 年发布）和DailyMail（由英国每日邮报提供）两个英文新闻数据集组成。该数据集包含约 287,000 篇新闻文章，每篇文章附有由人工撰写的多句摘要（highlight），是抽取式和生成式文本摘要研究中最广泛使用的基准之一。CNN/DailyMail…"
+---
+
 # CNN/DailyMail 数据集
 
 ## 数据集简介

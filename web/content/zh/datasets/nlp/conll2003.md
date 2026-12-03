@@ -1,3 +1,8 @@
+---
+title: "CoNLL-2003"
+description: "CoNLL-2003 是 Named Entity Recognition (NER) 领域最具影响力的基准数据集之一，由 Sang 和 Meulder 于 2003 年在 CoNLL 国际会议上发布。该数据集专注于从英文和德文新闻语料中识别四种类型的命名实体：人员（PER）、组织（ORG）、地点（LOC）和杂项实体（MISC）。英文语料来源于…"
+---
+
 # CoNLL-2003
 
 ## 数据集简介

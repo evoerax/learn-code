@@ -1,3 +1,8 @@
+---
+title: "RedCaps"
+description: "RedCaps 是由 Google Research 于 2021 年发布的大规模图像-文本数据集，收集自 Reddit 社交媒体平台。该数据集包含约 1200 万对图像-文本对，涵盖了 Reddit 上用户分享的各种主题内容。与其他自动化收集的数据集不同，RedCaps…"
+---
+
 # RedCaps
 
 ## 数据集简介

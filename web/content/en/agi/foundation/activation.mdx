@@ -1,60 +1,277 @@
 ---
-title: SwiGLU Activation Function
-description: 'Gated linear unit with Swish activation for better performance'
+title: Activation Functions
+description: 'Complete guide to neural network activation functions'
 ---
 
-# SwiGLU Activation Function
+# Activation Functions
 
-SwiGLU, used in LLaMA, Mistral, and many modern LLMs, combines Swish activation with a gating mechanism.
+Activation functions introduce **nonlinearity** into neural networks. Without them, stacking linear layers would remain a linear transformation, drastically limiting model expressiveness.
+
+As of 2026, over **400 activation functions** have been documented in academic literature, but only a small subset are truly mainstream in production systems.
 
 ---
 
-## Formula
+## 1. The Core Problem
 
+Neural networks learn complex patterns through nonlinear transformations:
+
+$$
+y = f(W_1 x + b_1) \cdot W_2 + b_2
+$$
+
+Without activation $f(\cdot)$, the entire stack collapses to a single linear transformation: $y = W'x + b'$.
+
+---
+
+## 2. First Tier: Absolute Mainstream
+
+### 2.1 ReLU
+
+The most classic and widely used activation function.
+
+$$
+f(x) = \max(0, x) = \begin{cases} x & x > 0 \\ 0 & x \leq 0 \end{cases}
+$$
+
+**Characteristics:**
+- Simplest and cheapest computation
+- Still extremely common in CNNs and standard MLPs
+- Gradient is 1 for positive inputs, 0 for negative (dying ReLU problem)
+
+```python
+# PyTorch
+F.relu(x)
+
+# Forward: torch.clamp(x, min=0)
 ```
-SwiGLU(x) = Swish(x) ⊗ Gate(x)
-           = x · σ(x) ⊗ Wᵍ
+
+---
+
+### 2.2 GELU
+
+The dominant activation in the Transformer era.
+
+$$
+f(x) = x \cdot \Phi(x)
+$$
+
+where $\Phi(x)$ is the CDF of standard Gaussian. Common approximation:
+
+$$
+f(x) \approx 0.5x\left(1 + \tanh\left(\sqrt{\frac{2}{\pi}}\left(x + 0.044715x^3\right)\right)\right)
+$$
+
+**Characteristics:**
+- Standard in BERT, ViT, and most Transformer variants
+- Smoother than ReLU, better gradient flow
+- Used extensively in PyTorch as `F.gelu`
+
+```python
+# PyTorch
+F.gelu(x)  # or F.gelu(x, approximate='tanh')
 ```
 
-Where:
-- Swish(x) = x · σ(x) = x / (1 + e⁻ˣ)
-- Gate(x) = linear projection
+---
+
+### 2.3 SiLU / Swish
+
+A smooth activation frequently used in modern vision models.
+
+$$
+f(x) = x \cdot \sigma(x) = \frac{x}{1 + e^{-x}}
+$$
+
+**Characteristics:**
+- Smoother than ReLU
+- Common in modern vision models and some LLMs
+- PyTorch provides as `F.silu` (also called Swish)
+
+```python
+# PyTorch
+F.silu(x)  # x * torch.sigmoid(x)
+```
 
 ---
 
-## Comparison with ReLU
+### 2.4 SwiGLU
 
-| Activation | Formula | Gradient |
-|------------|---------|----------|
-| **ReLU** | max(0, x) | 1 if x > 0 |
-| **Swish** | x · σ(x) | σ(x)(1 - x(1-σ(x))) |
-| **SwiGLU** | xσ(x)Wᵍ | Gated variant |
+A **gated feedforward structure**, not a simple pointwise activation. Very mainstream in modern LLMs.
 
----
+From Shazeer 2020: GLU Variants Improve Transformer
 
-## Why SwiGLU?
+The core operation:
 
-| Advantage | Explanation |
-|-----------|-------------|
-| **Smooth gradients** | Non-zero everywhere, no dying neurons |
-| **Gating** | Learn which inputs to pass through |
-| **Better performance** | Consistently outperforms ReLU on LLMs |
-| **Standard now** | Used in LLaMA 2/3, Mistral, etc. |
+$$
+u = xW_u, \quad v = xW_v
+$$
 
----
+$$
+\text{SwiGLU}(x) = \text{SiLU}(u) \odot v = u \cdot \sigma(u) \odot v
+$$
 
-## Implementation
+**Characteristics:**
+- Core to LLaMA, Mistral, and most modern decoder-only Transformers
+- NVIDIA Llama 3 docs explicitly specify SwiGLU activations
+- Better than simple ReLU/GELU in FFN layers
 
 ```python
 class SwiGLU(nn.Module):
     def __init__(self, d_model, d_ffn):
         super().__init__()
         self.w1 = nn.Linear(d_model, d_ffn, bias=False)
-        self.w2 = nn.Linear(d_ffn, d_model, bias=False)
         self.w3 = nn.Linear(d_model, d_ffn, bias=False)
-    
+        self.w2 = nn.Linear(d_ffn, d_model, bias=False)
+
     def forward(self, x):
         return F.silu(self.w1(x)) * self.w3(x)
 ```
 
-In FFN: `FFN(x) = SwiGLU(x)W₂ + bias`
+---
+
+## 3. Second Tier: Common Alternatives
+
+### 3.1 Leaky ReLU
+
+Fixes "dying ReLU" with a small negative slope.
+
+$$
+f(x) = \begin{cases} x & x > 0 \\ \alpha x & x \leq 0 \end{cases}
+$$
+
+Typically $\alpha = 0.01$.
+
+```python
+F.leaky_relu(x, negative_slope=0.01)
+```
+
+---
+
+### 3.2 PReLU (Parametric ReLU)
+
+Leaky ReLU with a **learnable** negative slope.
+
+$$
+f(x) = \begin{cases} x & x > 0 \\ a x & x \leq 0 \end{cases}
+$$
+
+Where $a$ is a learned parameter (not fixed).
+
+```python
+nn.PReLU(num_parameters=1)
+```
+
+---
+
+### 3.3 ELU (Exponential Linear Unit)
+
+$$
+f(x) = \begin{cases} x & x > 0 \\ \alpha(e^x - 1) & x \leq 0 \end{cases}
+$$
+
+Smoother than Leaky ReLU, outputs near zero for negative inputs.
+
+```python
+F.elu(x)
+```
+
+---
+
+### 3.4 GEGLU
+
+Another GLU variant, often used alongside SwiGLU.
+
+$$
+\text{GEGLU}(x) = \text{GELU}(xW_1) \odot xW_2
+$$
+
+---
+
+## 4. Third Tier: Output Activations
+
+These are primarily used in **output layers**, not hidden layers.
+
+### 4.1 Sigmoid
+
+$$
+f(x) = \sigma(x) = \frac{1}{1 + e^{-x}}
+$$
+
+- Output range: $(0, 1)$
+- Standard for **binary classification** output
+- Used in gating mechanisms
+
+```python
+torch.sigmoid(x)
+```
+
+---
+
+### 4.2 Tanh (Hyperbolic Tangent)
+
+$$
+f(x) = \tanh(x) = \frac{e^x - e^{-x}}{e^x + e^{-x}}
+$$
+
+- Output range: $(-1, 1)$
+- Classic in RNN/LSTM architectures
+- Still used where output range needs to be bounded
+
+```python
+torch.tanh(x)
+```
+
+---
+
+### 4.3 Softmax
+
+For vector $x = (x_1, \dots, x_n)$:
+
+$$
+\text{Softmax}(x_i) = \frac{e^{x_i}}{\sum_{j=1}^{n} e^{x_j}}
+$$
+
+- Output is a probability distribution (sums to 1)
+- Standard for **multi-class classification**
+
+```python
+F.softmax(x, dim=-1)
+```
+
+---
+
+## 5. Activation Function Map by Model Type
+
+| Model Type | Mainstream Activations |
+|------------|----------------------|
+| **CNN / Classical Vision** | ReLU, Leaky ReLU, PReLU, SiLU |
+| **Transformer (NLP/CV)** | GELU, SwiGLU, GEGLU |
+| **LLM (Decoder-only)** | SwiGLU, GELU, SiLU (as SwiGLU component) |
+| **RNN / LSTM / GRU** | Tanh, Sigmoid (gating inherently requires them) |
+| **Binary Classification Output** | Sigmoid |
+| **Multi-class Output** | Softmax |
+| **Regression Output** | Linear (no activation) |
+
+---
+
+## 6. Quick Reference: Top 10 to Remember
+
+| Rank | Function | Formula | Primary Use |
+|------|----------|---------|-------------|
+| 1 | **ReLU** | $\max(0, x)$ | CNN, MLP |
+| 2 | **GELU** | $x \cdot \Phi(x)$ | Transformer |
+| 3 | **SiLU/Swish** | $x \cdot \sigma(x)$ | Vision, some LLM |
+| 4 | **SwiGLU** | $\text{SiLU}(xW_1) \odot xW_2$ | Modern LLM FFN |
+| 5 | **Leaky ReLU** | $\max(0, x) + \alpha\min(0, x)$ | ReLU alternative |
+| 6 | **PReLU** | $\max(0, x) + a\min(0, x)$ | Learnable slope |
+| 7 | **ELU** | $x > 0 ? x : \alpha(e^x - 1)$ | Smooth alternative |
+| 8 | **GEGLU** | $\text{GELU}(xW_1) \odot xW_2$ | Transformer FFN |
+| 9 | **Sigmoid** | $1 / (1 + e^{-x})$ | Binary output, gating |
+| 10 | **Tanh** | $(e^x - e^{-x}) / (e^x + e^{-x})$ | RNN, bounded output |
+
+---
+
+## 7. One-Sentence Summary
+
+- **Classical networks**: ReLU still dominant
+- **Transformers**: GELU is the baseline, SwiGLU dominates modern LLMs
+- **Output layers**: Sigmoid (binary), Softmax (multi-class), Linear (regression)

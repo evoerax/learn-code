@@ -1,3 +1,8 @@
+---
+title: "GLUE (General Language Understanding Evaluation)"
+description: "GLUE 是由纽约大学（NYU）于 2018 年发布的大规模自然语言理解基准测试，旨在评估预训练语言模型在不同 NLP 任务上的泛化能力。GLUE 包含 9 个子任务，涵盖文本蕴含、情感分析、语义相似度、问答等多个自然语言理解维度，汇总为一个综合评分。数据集总规模约 40 万条训练数据。该基准测试是 BERT、GPT 等预训练模型公平比较的标准平台，推动了…"
+---
+
 # GLUE (General Language Understanding Evaluation)
 
 ## 数据集简介

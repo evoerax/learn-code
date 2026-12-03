@@ -1,103 +1,166 @@
-import type {MetadataRoute} from 'next'
-import {Folder, MdxFile, Meta, MetaJsonFile, PageMapItem} from 'nextra'
-import {getPageMap} from 'nextra/page-map'
+import type { MetadataRoute } from 'next'
+import type { Meta, PageMapItem } from 'nextra'
+import { getPageMap } from 'nextra/page-map'
+import {
+    isPageMapFolder,
+    isPageMapMdx,
+    isPageMapMeta,
+} from '@/lib/page-map-items'
+import {
+    DEFAULT_LOCALE,
+    getPublicPath,
+    getSiteOrigin,
+    LOCALES,
+    stripLocalePrefix,
+    type Locale,
+} from '@/lib/site'
 
 export const dynamic = 'force-static'
 
 interface SitemapEntry {
-    url: string
-    lastModified: string
+    route: string
+    lastModified?: Date
 }
 
-const isMetaJsonFile = (value: unknown): value is MetaJsonFile =>
-    typeof value === 'object' && value !== null && 'data' in value
-
-const isFolder = (value: unknown): value is Folder =>
-    typeof value === 'object' &&
-    value !== null &&
-    'name' in value &&
-    'route' in value &&
-    'children' in value
-
-const isMdxFile = (value: unknown): value is MdxFile =>
-    typeof value === 'object' &&
-    value !== null &&
-    'name' in value &&
-    'route' in value &&
-    'frontMatter' in value
-
-// Check if a page should be hidden based on meta
-const isPageHidden = (name: string, metaData: Record<string, Meta>): boolean => {
+function isPageHidden(name: string, metaData: Record<string, Meta>): boolean {
     const metaEntry = metaData[name]
-
-    // Check specific entry first
-    if (typeof metaEntry === 'object' && metaEntry !== null && 'display' in metaEntry) {
+    if (
+        typeof metaEntry === 'object' &&
+        metaEntry !== null &&
+        'display' in metaEntry
+    ) {
         return metaEntry.display === 'hidden'
     }
 
-    // Check wildcard '*' fallback
     const wildcardEntry = metaData['*']
-    if (typeof wildcardEntry === 'object' && wildcardEntry !== null && 'display' in wildcardEntry) {
-        return wildcardEntry.display === 'hidden'
-    }
-
-    return false
+    return (
+        typeof wildcardEntry === 'object' &&
+        wildcardEntry !== null &&
+        'display' in wildcardEntry &&
+        wildcardEntry.display === 'hidden'
+    )
 }
 
-const toSitemapEntry = (pageMapEntry: PageMapItem, metaData: Record<string, Meta> = {}): SitemapEntry[] => {
-    if (isFolder(pageMapEntry)) {
-        // Check if folder should be hidden
-        if (isPageHidden(pageMapEntry.name, metaData)) {
-            return []
-        }
+function parseLastModified(value: unknown): Date | undefined {
+    if (value instanceof Date) {
+        return Number.isNaN(value.getTime()) ? undefined : value
+    }
+    if (typeof value !== 'string' && typeof value !== 'number') {
+        return undefined
+    }
+
+    const date = new Date(value)
+    return Number.isNaN(date.getTime()) ? undefined : date
+}
+
+function toSitemapEntries(
+    pageMapEntry: PageMapItem,
+    metaData: Record<string, Meta> = {},
+): SitemapEntry[] {
+    if (isPageMapFolder(pageMapEntry)) {
+        if (isPageHidden(pageMapEntry.name, metaData)) return []
         return parsePageMapItems(pageMapEntry.children)
-    } else if (isMdxFile(pageMapEntry)) {
-        // Check if page should be hidden
-        if (isPageHidden(pageMapEntry.name, metaData)) {
-            return []
-        }
-
-        const {frontMatter, route} = pageMapEntry
-
-        return [{
-            url: route,
-            lastModified: frontMatter?.timestamp
-                ? new Date(frontMatter.timestamp).toISOString()
-                : new Date().toISOString(),
-        }]
     }
 
-    return []
+    if (!isPageMapMdx(pageMapEntry)) {
+        return []
+    }
+
+    const routeWithoutLocale = stripLocalePrefix(pageMapEntry.route)
+    const isLocaleHomepage =
+        routeWithoutLocale === '' || routeWithoutLocale === '/'
+    if (!isLocaleHomepage && isPageHidden(pageMapEntry.name, metaData)) return []
+
+    return [
+        {
+            route: pageMapEntry.route,
+            lastModified: parseLastModified(pageMapEntry.frontMatter?.timestamp),
+        },
+    ]
 }
 
-const parsePageMapItems = (items: PageMapItem[]): SitemapEntry[] => {
-    // Get metadata if it exists
-    const metaFile = items.find((item) => isMetaJsonFile(item))
-    const metaData = (metaFile as MetaJsonFile | undefined)?.data ?? {}
+function parsePageMapItems(items: PageMapItem[]): SitemapEntry[] {
+    const metaFile = items.find(isPageMapMeta)
+    const metaData = metaFile?.data ?? {}
 
-    // Process ALL items (not just those in meta)
-    const sitemapEntries: SitemapEntry[] = items
-        .filter((item) => !isMetaJsonFile(item)) // Skip meta files themselves
-        .flatMap(pageMapEntry => toSitemapEntry(pageMapEntry, metaData))
+    return items
+        .filter((item) => !isPageMapMeta(item))
+        .flatMap((item) => toSitemapEntries(item, metaData))
+}
 
-    return sitemapEntries
+function withoutLocale(route: string): string {
+    const path = stripLocalePrefix(route)
+    return path === '/' ? '' : path.replace(/\/$/, '')
+}
+
+function localizedRoute(locale: Locale, path: string): string {
+    return `/${locale}${path}`
+}
+
+function routePriority(route: string): number {
+    const depth = route.split('/').filter(Boolean).length
+    if (depth === 1) return 1
+    if (depth === 2) return 0.8
+    return 0.6
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://yoursite.com'
-    const locales = ['en', 'zh']
+    const origin = getSiteOrigin()
+    const entriesByLocale = new Map<Locale, SitemapEntry[]>(
+        await Promise.all(
+            LOCALES.map(async (locale) => {
+                const pageMap = await getPageMap(`/${locale}`)
+                return [locale, parsePageMapItems(pageMap)] as const
+            }),
+        ),
+    )
 
-    const allEntries: SitemapEntry[] = []
-    for (const locale of locales) {
-        const pageMap = await getPageMap(`/${locale}`)
-        const entries = parsePageMapItems(pageMap)
-        allEntries.push(...entries)
-    }
+    const allRoutes = new Set(
+        [...entriesByLocale.entries()].flatMap(([locale, entries]) =>
+            entries.map((entry) =>
+                localizedRoute(locale, withoutLocale(entry.route)),
+            ),
+        ),
+    )
 
-    return allEntries.map((entry) => ({
-        url: `${baseUrl}${entry.url}`,
-        lastModified: entry.lastModified,
-        changeFrequency: 'weekly' as const,
-        priority: entry.url === '/' ? 1 : 0.8,
-    }))
+    return [...entriesByLocale.entries()].flatMap(([currentLocale, entries]) =>
+        entries.map((entry) => {
+            const path = withoutLocale(entry.route)
+            const route = localizedRoute(currentLocale, path)
+            const languageEntries = LOCALES.flatMap((locale) => {
+                const alternateRoute = localizedRoute(locale, path)
+                if (!allRoutes.has(alternateRoute)) return []
+                return [
+                    [
+                        locale,
+                        new URL(getPublicPath(alternateRoute), origin).toString(),
+                    ] as const,
+                ]
+            })
+            const alternateLanguages = Object.fromEntries(languageEntries)
+            const defaultRoute = localizedRoute(DEFAULT_LOCALE, path)
+            if (allRoutes.has(defaultRoute)) {
+                alternateLanguages['x-default'] = new URL(
+                    getPublicPath(defaultRoute),
+                    origin,
+                ).toString()
+            }
+
+            return {
+                url: new URL(getPublicPath(route), origin).toString(),
+                ...(entry.lastModified
+                    ? { lastModified: entry.lastModified }
+                    : {}),
+                changeFrequency: 'weekly' as const,
+                priority: routePriority(route),
+                ...(languageEntries.length > 1
+                    ? {
+                          alternates: {
+                              languages: alternateLanguages,
+                          },
+                      }
+                    : {}),
+            }
+        }),
+    )
 }

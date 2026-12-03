@@ -1,3 +1,8 @@
+---
+title: "TyDi QA"
+description: "TyDi QA（Typologically Diverse Question Answering）是由 Google Research 于 2020 年发布的 multilingual 问答数据集，涵盖 11 种不同语言类型的语言，包括阿拉伯语、日语、韩语、俄语、泰语等。该数据集的设计考虑了语言类型学多样性（typological…"
+---
+
 # TyDi QA
 
 ## 数据集简介

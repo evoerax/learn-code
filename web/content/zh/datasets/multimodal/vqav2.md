@@ -1,3 +1,8 @@
+---
+title: "VQAv2 (Visual Question Answering version 2)"
+description: "VQAv2 是由 Salesforce Research 团队于 2017 年发布的大规模视觉问答数据集，是 VQA 数据集的第二版。该数据集包含超过 100 万个关于 COCO 图像的问答对，每个问题需要根据图像内容进行推理并生成答案。VQAv2…"
+---
+
 # VQAv2 (Visual Question Answering version 2)
 
 ## 数据集简介

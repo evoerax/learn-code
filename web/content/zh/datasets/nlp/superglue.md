@@ -1,3 +1,8 @@
+---
+title: "SuperGLUE"
+description: "SuperGLUE 是 GLUE（General Language Understanding Evaluation）基准的升级版本，由纽约大学、华盛顿大学和 DeepMind 于 2019 年联合发布。SuperGLUE 针对 GLUE 基准中模型表现已接近人类水平的问题，精心筛选了 8…"
+---
+
 # SuperGLUE
 
 ## 数据集简介

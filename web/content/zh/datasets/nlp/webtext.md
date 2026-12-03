@@ -1,3 +1,8 @@
+---
+title: "WebText"
+description: "WebText 是一个大规模、高质量的文本语料库，专门为训练大型语言模型而构建。该数据集通过抓取 Reddit 外链网页获取，所有链接至少获得3个 karma 点赞，表明内容受到用户认可。WebText 被用于训练 GPT-2 模型，是 GPT-2 能够展现强大自然语言生成能力的关键因素之一。OpenAI 最初发布了 WebText 的一个子集…"
+---
+
 # WebText
 
 ## 数据集简介

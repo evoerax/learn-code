@@ -7,4 +7,6 @@ export default {
     sensing: { title: '④ 传感器与感知' },
     control: { title: '⑤ 控制与估计' },
     communication: { title: '⑥ 总线与通信' },
+    '---sep-': { type: 'separator' },
+    glossary: { title: '术语表' },
 }

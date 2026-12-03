@@ -1,0 +1,18 @@
+export default {
+  index: { title: "Overview" },
+  '###': { type: 'separator', title: "Subareas" },
+  "cs-education": { title: "CS education" },
+  "programming-education": { title: "Programming education" },
+  "autograding-systems": { title: "Autograding systems" },
+  "teaching-languages-environments": { title: "Teaching languages and environments" },
+  "online-learning-platforms": { title: "Online learning platforms" },
+  "developer-tools": { title: "Developer tools" },
+  "ide-design": { title: "IDE design" },
+  "debugging-tools": { title: "Debugging tools" },
+  "build-tools": { title: "Build tools" },
+  "package-management-tools": { title: "Package management tools" },
+  "software-visualization": { title: "Software visualization" },
+  "program-understanding-tools": { title: "Program understanding tools" },
+  "open-source-community-research": { title: "Open-source community research" },
+  "developer-experience": { title: "Developer experience" },
+}

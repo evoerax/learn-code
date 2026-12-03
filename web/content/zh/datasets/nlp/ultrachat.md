@@ -1,3 +1,8 @@
+---
+title: "UltraChat"
+description: "UltraChat 是一个大规模多轮对话指令数据集，旨在提升大型语言模型的对话能力和指令遵循能力。该数据集由上海人工智能实验室（Shanghai AI Lab）于 2023 年发布，包含超过 150 万轮多轮对话，涵盖广泛的主题和任务类型。UltraChat…"
+---
+
 # UltraChat
 
 ## 数据集简介

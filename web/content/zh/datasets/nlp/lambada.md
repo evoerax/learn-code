@@ -1,3 +1,8 @@
+---
+title: "LAMBADA"
+description: "LAMBADA（LAnguage Modeling Broadened to Account for Discourse Aspects）是一个用于评估语言模型对长文本语境理解能力的数据集。由Paperno等人于2016年发布，包含约10,000个句子对，专门测试模型是否能够利用更广泛的文本语境来预测句子的最后一个词。该数据集的设计理念是：人类能够利用完整的…"
+---
+
 # LAMBADA
 
 ## 数据集简介

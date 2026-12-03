@@ -1,3 +1,8 @@
+---
+title: "InstructPix2Pix"
+description: "InstructPix2Pix 是一个用于图像编辑指令遵循的数据集和训练方法，由加州大学伯克利分校（UC Berkeley）于 2023 年发布。该数据集采用 GPT-4 和 Imagen 模型协同生成的方法：先用 GPT-4 根据原始图像生成编辑指令和对应的编辑后描述，再用 Imagen…"
+---
+
 # InstructPix2Pix
 
 ## 数据集简介

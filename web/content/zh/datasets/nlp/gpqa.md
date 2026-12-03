@@ -1,3 +1,8 @@
+---
+title: "GPQA"
+description: "GPQA（Graduate-Level Google-Proof Question Answering）是纽约大学和 Google Research 于 2023 年发布的高难度问答评估基准，专门用于测试 LLMs 的研究生水平推理能力。该数据集包含 4,480 道多选题，涵盖生物学、化学和物理学等多个学科领域，每道题目都需要专家级知识才能正确解答。GPQA…"
+---
+
 # GPQA
 
 ## 数据集简介

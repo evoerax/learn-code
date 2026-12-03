@@ -1,3 +1,8 @@
+---
+title: "APPS (Automated Programming Progress Standard)"
+description: "APPS 是由 OpenAI 于 2021 年发布的大规模代码生成评估基准，旨在衡量语言模型根据自然语言问题描述自动生成 Python 代码的能力。该数据集包含 10,000+ 个编程问题，涵盖从简单入门级算法到高级数据结构与算法的广泛难度范围。每个问题都提供了详细的题目描述、输入输出格式说明、多个测试用例以及参考解决方案。APPS…"
+---
+
 # APPS (Automated Programming Progress Standard)
 
 ## 数据集简介

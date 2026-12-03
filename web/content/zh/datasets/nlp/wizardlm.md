@@ -1,3 +1,8 @@
+---
+title: "WizardLM Dataset"
+description: "WizardLM 是由微软于 2023 年发布的指令跟随数据集，核心特点是使用 Evol-Instruct 方法自动生成复杂多样的指令数据。与普通指令数据集不同，WizardLM 专注于提升模型处理复杂、深度指令的能力，包含多轮对话、编程任务、数学推理等高难度场景。数据集规模约 250K 条指令，涵盖多种任务类型和难度级别。WizardLM-7B…"
+---
+
 # WizardLM Dataset
 
 ## 数据集简介

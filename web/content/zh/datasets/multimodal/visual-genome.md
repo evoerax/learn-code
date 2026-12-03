@@ -1,3 +1,8 @@
+---
+title: "Visual Genome"
+description: "Visual Genome 是一个大规模视觉问答和场景图谱数据集，包含 108,249 张图像，拥有超过 170 万个视觉关系注释和 390 万个问答对。该数据集由 Stanford AI Lab 和 VM Labs 于 2017 年联合发布，其独特之处在于提供场景图谱（scene…"
+---
+
 # Visual Genome
 
 ## 数据集简介

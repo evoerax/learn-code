@@ -1,0 +1,383 @@
+---
+title: GUI Agent 数据集总览
+description: 按 GUI Agent 研究中最常用的数据集类型整理界面理解、元素定位、离线动作预测和在线任务执行数据集
+---
+
+# GUI Agent 数据集总览
+
+GUI Agent 数据集可以按训练和评估目标分成四类：**界面理解**、**元素定位**、**离线动作预测**、**在线任务执行**。
+
+如果要看每个数据集的代表性样例格式，见 [GUI Agent 数据样例](./demo)。
+
+核心区别：
+
+| 类型 | 学习目标 | 典型输入输出 |
+|------|----------|--------------|
+| UI / GUI 理解 | 看懂界面是什么 | screenshot / UI tree -> layout、caption、分类 |
+| GUI Grounding | 看图点哪里 | screenshot + instruction -> coordinate / bbox / element |
+| 离线轨迹预测 | 下一步做什么 | task + screen history -> next action |
+| 在线执行评测 | 整件事能否完成 | environment + task + agent actions -> success / fail |
+
+---
+
+## 1. 老牌 UI / GUI 理解数据集
+
+| 数据集 | 平台 | 主要用途 | 特点 |
+|--------|------|----------|------|
+| Rico | Android | UI 结构理解、界面分类、组件建模 | 早期经典 Android UI 数据集，包含大量 app 截图和 view hierarchy，适合 UI representation / layout learning。 |
+| WebSRC | Web | 网页问答、网页结构理解 | 偏网页语义理解，不是完整 agent 操作。 |
+| Widget Captioning / UI Captioning 类数据 | Mobile / Web | 给按钮、图标、组件生成描述 | 常用于训练“这个按钮是干嘛的”。 |
+
+这类数据集解决的是：**看懂界面是什么**，但一般不直接包含完整的用户任务轨迹。
+
+---
+
+## 2. GUI Grounding / 元素定位数据集
+
+这类数据集最接近 GUI 指令映射 / GUI grounding：给模型一张截图和一句指令，例如“点击右上角的设置”，模型要输出对应元素坐标或 bounding box。
+
+| 数据集 / Benchmark | 平台 | 主要用途 | 说明 |
+|--------------------|------|----------|------|
+| ScreenSpot | Mobile / Web / Desktop | GUI grounding | 跨平台静态截图定位 benchmark。 |
+| ScreenSpot-V2 | Mobile / Web / Desktop | 更强 GUI grounding | UI-Venus-1.5 技术报告中提到的跨 mobile、web、desktop grounding benchmark，覆盖文本目标和 icon/widget 目标。 |
+| ScreenSpot-Pro | Desktop / 专业软件 | 高分辨率专业 GUI grounding | 面向专业软件，覆盖 23 个应用、5 个行业、3 个操作系统，难度显著高于普通 UI 截图定位。 |
+| UI-E2I | GUI | Element-to-instruction / grounding | 常被归入 grounding 类 benchmark。 |
+| UI-Vision | GUI | 静态截图理解与定位 | 新一些的 GUI grounding / perception benchmark。 |
+| OSWorld-G | Desktop / Web | OSWorld 任务中的 grounding 子任务 | 常用于评估 desktop GUI 定位能力。 |
+
+这类数据集最适合训练：
+
+```text
+screenshot + instruction -> click coordinate / bbox / UI element
+```
+
+示例：
+
+```text
+“点开搜索框” -> (x, y)
+“选择 Settings” -> bbox
+```
+
+如果要做 GUI agent 的“眼睛”，优先看这类。
+
+---
+
+## 3. 离线 GUI Agent 轨迹数据集
+
+这类数据集包含人类或模拟器操作轨迹，典型格式是：
+
+```text
+instruction + screen history -> next action
+```
+
+| 数据集 | 平台 | 主要用途 | 特点 |
+|--------|------|----------|------|
+| Android in the Wild / AitW | Android | 移动端动作预测 | 大规模 Android 操作轨迹，适合训练移动端 next-action prediction。 |
+| AndroidControl | Android | 高/低层任务指令 + 操作轨迹 | 包含 Android app 日常任务 demonstrations，每个任务同时有 high-level 和 low-level 人类指令。 |
+| AitZ | Android | AitW 清洗 / 重标注版本 | 针对 AitW 的冗余和误标注问题做 re-annotation，规模更小但标注质量更高。 |
+| Mind2Web | Web | 网页操作轨迹 | 经典 web agent 离线 benchmark，输入网页状态和指令，预测下一步 action。 |
+| Multimodal-Mind2Web | Web + screenshot | 多模态网页 agent | 在 Mind2Web 基础上加强视觉输入。 |
+| OmniAct | Desktop / Web | GUI action prediction | 常用于 desktop / web 离线 GUI agent 评估。 |
+| GUI Odyssey | Android / Mobile | 跨 app GUI navigation | 面向移动端跨 app 导航任务。 |
+| GUIAct | GUI | action prediction | 新一代 GUI action 数据集，常与 AndroidControl、AitW、GUI Odyssey、Mind2Web、OmniAct、AgentSynth 并列。 |
+
+这类适合训练：
+
+```text
+当前截图 + 历史动作 + 用户任务 -> 下一步动作
+```
+
+动作一般是：
+
+```text
+click(x, y)
+type(text)
+scroll(direction)
+press_back()
+open_app(app_name)
+```
+
+它解决的是：**下一步该干什么**，不是只解决“按钮在哪里”。
+
+---
+
+## 4. 在线 GUI Agent Benchmark / 真实环境执行
+
+这类不是单纯数据集，而是可执行环境 + 任务集合。模型必须真的控制浏览器、Android 或桌面系统，然后完成任务。
+
+| Benchmark | 平台 | 用途 | 特点 |
+|-----------|------|------|------|
+| OSWorld | Desktop: Ubuntu / Windows / macOS 思路 | 真实电脑环境任务执行 | 面向多模态 agent 的真实电脑环境，支持任务初始化、执行式评估和跨 OS 交互学习。 |
+| OSWorld-Verified | Desktop | 更严格 / 修订版 OSWorld | 用于改进 OSWorld 的可复现性和评估质量。 |
+| AndroidWorld | Android | 真实 / 模拟 Android 任务执行 | 移动端在线 agent benchmark。 |
+| A3 / Android Agent Arena | Android | 移动端 agent 在线评测 | 针对 mobile GUI agent 的 arena 式 benchmark。 |
+| SPA-Bench | Web / single-page apps | Web agent 执行 | 评估 SPA 场景下的真实网页交互能力。 |
+| WebArena / VisualWebArena | Web | 网页任务执行 | 偏 browser agent / website task completion，VisualWebArena 更强调视觉网页理解。 |
+
+OSWorld 很重要，因为它不是静态截图，也不是离线轨迹预测，而是：
+
+```text
+agent 真的打开软件
+agent 真的点击/输入/拖拽
+系统状态真的改变
+用脚本判断任务是否完成
+```
+
+OSWorld 官网介绍其包含 369 个真实电脑任务，涉及 web、desktop app、文件 I/O 和多应用工作流。
+
+---
+
+## 5. 移动端 GUI Agent 重点数据集
+
+| 数据集 | 重要性 | 适合用途 |
+|--------|--------|----------|
+| Rico | 高 | UI 结构理解、布局学习 |
+| AitW | 很高 | Android 操作轨迹、next action |
+| AndroidControl | 很高 | 任务级移动端控制，high / low-level 指令 |
+| AitZ | 中高 | 清洗后的 AitW 风格数据 |
+| AMEX | 高 | 多层标注：元素 grounding、功能描述、复杂指令与动作链 |
+| GUI Odyssey | 高 | 跨 app 导航 |
+| AndroidWorld | 高 | 在线真实任务评估 |
+| A3 | 中高 | mobile GUI agent arena |
+
+AMEX 值得特别注意：论文摘要称它包含超过 104K 高分辨率移动 app 截图，并且有三层标注：GUI 交互元素 grounding、屏幕 / 元素功能描述、复杂自然语言指令及逐步 GUI-action chains。
+
+---
+
+## 6. Web GUI Agent 重点数据集
+
+| 数据集 | 用途 |
+|--------|------|
+| Mind2Web | 网页离线动作预测，经典 web agent benchmark |
+| Multimodal-Mind2Web | 加入截图 / 视觉输入后的 web action benchmark |
+| WebArena | 在线网页任务执行 |
+| VisualWebArena | 更强调视觉网页理解 |
+| MiniWoB++ | 早期网页控制任务，偏强化学习 / 浏览器小任务 |
+| WebLINX | 浏览器交互轨迹数据 |
+| OmniAct | 多平台 action prediction，也常用于 web / desktop GUI agent |
+
+Web 数据的核心难点和 mobile 不同。Web 通常有 DOM tree，所以 agent 可以结合：
+
+```text
+screenshot + DOM + accessibility tree + HTML attributes
+```
+
+而 mobile / desktop 很多时候只能依赖：
+
+```text
+screenshot + accessibility tree / view hierarchy
+```
+
+---
+
+## 7. Desktop / Computer Use 数据集
+
+| 数据集 / Benchmark | 平台 | 用途 |
+|--------------------|------|------|
+| OSWorld | Desktop / real OS | 真实电脑任务执行 |
+| ScreenSpot-Pro | Desktop / professional apps | 高分辨率专业软件 GUI grounding |
+| OmniAct | Desktop / Web | GUI action prediction |
+| WorkArena | Web / Enterprise apps | 工作流型 agent 任务 |
+| WindowsAgentArena | Windows | Windows 桌面 agent benchmark |
+| OSWorld-G | Desktop | grounding 子任务 |
+
+Desktop 的难点最大，因为有很多非网页软件，例如：
+
+```text
+LibreOffice
+GIMP
+VS Code
+文件管理器
+邮件客户端
+设置面板
+终端
+浏览器
+```
+
+这些不像网页有完整 DOM，也不像 Android 有稳定 view hierarchy。很多时候只能靠截图 + accessibility tree + OCR + 图标理解。
+
+---
+
+## 8. 新一代综合型 GUI 数据集 / Benchmark
+
+近一年 GUI agent 数据集增长很快，很多论文开始做统一训练集或综合评测：
+
+| 名称 | 方向 | 说明 |
+|------|------|------|
+| AutoGUI-v2 | 深层 GUI 功能理解 + 交互结果预测 | 用于评估 GUI 功能理解和交互转移逻辑。 |
+| GUI-Libra-81K | reasoning + action / grounding | 用于训练 native GUI agent 的 reasoning / action 数据。 |
+| GUI-ReWalk | 大规模数据生成 | 通过自动化 / 重走轨迹生成 GUI agent 数据。 |
+| AgentSynth | 合成 GUI 交互数据 | 常和 AndroidControl、AitW、GUI Odyssey、Mind2Web、OmniAct 一起被列为 GUI interaction datasets。 |
+| GUI-CEval | 中文 GUI benchmark | 中文 GUI 综合评测，按 grounding、offline agent、online agent 三大类整理已有 benchmark。 |
+
+---
+
+## 9. 按训练目标怎么选
+
+### A. 训练“看图点哪里”
+
+优先：
+
+```text
+ScreenSpot
+ScreenSpot-V2
+ScreenSpot-Pro
+UI-E2I
+UI-Vision
+AMEX grounding 部分
+```
+
+训练格式：
+
+```json
+{
+  "image": "screenshot.png",
+  "instruction": "点击右上角的设置按钮",
+  "target": {
+    "x": 812,
+    "y": 96
+  }
+}
+```
+
+### B. 训练“下一步怎么操作”
+
+优先：
+
+```text
+AitW
+AndroidControl
+AitZ
+Mind2Web
+Multimodal-Mind2Web
+OmniAct
+GUI Odyssey
+GUIAct
+```
+
+训练格式：
+
+```json
+{
+  "task": "在 TikTok 搜索猫的视频",
+  "screen": "screenshot_t.png",
+  "history": [
+    "open_app('TikTok')",
+    "click(search_icon)"
+  ],
+  "next_action": "type('cat videos')"
+}
+```
+
+### C. 评估“agent 能不能真完成任务”
+
+优先：
+
+```text
+OSWorld
+AndroidWorld
+A3
+WebArena
+VisualWebArena
+SPA-Bench
+WindowsAgentArena
+```
+
+评估格式不是单条数据，而是：
+
+```text
+初始环境状态
++ 用户任务
++ agent 执行动作
++ 自动检查脚本
+= success / fail
+```
+
+---
+
+## 10. 实用分类图
+
+```text
+GUI 数据集
+├── UI 理解
+│   ├── Rico
+│   ├── WebSRC
+│   └── UI Captioning
+│
+├── GUI Grounding：指令 -> 坐标/元素
+│   ├── ScreenSpot
+│   ├── ScreenSpot-V2
+│   ├── ScreenSpot-Pro
+│   ├── UI-E2I
+│   ├── UI-Vision
+│   └── AMEX grounding
+│
+├── 离线轨迹预测：状态 -> 下一步动作
+│   ├── AitW
+│   ├── AitZ
+│   ├── AndroidControl
+│   ├── Mind2Web
+│   ├── Multimodal-Mind2Web
+│   ├── OmniAct
+│   ├── GUI Odyssey
+│   └── GUIAct
+│
+└── 在线执行评测：真实环境跑任务
+    ├── OSWorld
+    ├── OSWorld-Verified
+    ├── AndroidWorld
+    ├── A3
+    ├── WebArena
+    ├── VisualWebArena
+    └── SPA-Bench
+```
+
+---
+
+## 建议优先级
+
+如果目标是做自己的 GUI agent / mobile-use 类系统，优先顺序可以这样：
+
+```text
+1. ScreenSpot / ScreenSpot-Pro
+   先解决：看图能不能点准
+
+2. AndroidControl / AitW / GUI Odyssey
+   再解决：移动端下一步怎么操作
+
+3. Mind2Web / Multimodal-Mind2Web
+   扩展到网页 agent
+
+4. OSWorld / AndroidWorld
+   最后做真实环境在线评估
+```
+
+最关键的区别是：
+
+```text
+Grounding 数据集：模型学会“点哪里”
+Trajectory 数据集：模型学会“下一步做什么”
+Online benchmark：评估“整件事能不能做完”
+```
+
+GUI agent 真正落地通常三者都要有。
+
+---
+
+## 参考链接
+
+| 主题 | 链接 |
+|------|------|
+| UI-Venus-1.5 / ScreenSpot-V2 | [arXiv](https://arxiv.org/html/2602.09082v1) |
+| ScreenSpot-Pro | [arXiv](https://arxiv.org/abs/2504.07981) |
+| GUI-CEval | [arXiv](https://arxiv.org/html/2603.15039v1) |
+| AndroidControl | [arXiv](https://arxiv.org/abs/2406.03679) |
+| A3 / Android Agent Arena | [arXiv](https://arxiv.org/html/2501.01149v1) |
+| GUI Odyssey | [CVF Open Access](https://openaccess.thecvf.com/content/ICCV2025/papers/Lu_GUIOdyssey_A_Comprehensive_Dataset_for_Cross-App_GUI_Navigation_on_Mobile_ICCV_2025_paper.pdf) |
+| FedGUI / GUI interaction datasets | [arXiv](https://arxiv.org/html/2604.14956v1) |
+| OSWorld | [arXiv](https://arxiv.org/abs/2404.07972) |
+| OSWorld-Verified | [XLang](https://xlang.ai/blog/osworld-verified) |
+| OSWorld project | [OSWorld](https://os-world.github.io/) |
+| AMEX | [arXiv](https://arxiv.org/html/2407.17490v2) |
+| AutoGUI-v2 | [arXiv](https://arxiv.org/html/2604.24441v1) |
+| GUI-Libra-81K | [arXiv](https://arxiv.org/html/2602.22190v1) |

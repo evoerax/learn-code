@@ -1,3 +1,8 @@
+---
+title: "LLaVA"
+description: "LLaVA (Large Language and Vision Assistant) 是由 Microsoft 和 MIT 等机构联合发布的开源大型多模态模型，其训练数据集包含约 150 万个图像-文本对话对。该数据集从 GPT-4 生成的视觉指令数据、COYO-700M 和 LAION-5B…"
+---
+
 # LLaVA
 
 ## 数据集简介

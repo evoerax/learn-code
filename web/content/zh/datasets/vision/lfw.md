@@ -1,3 +1,8 @@
+---
+title: "LFW (Labeled Faces in the Wild)"
+description: "LFW 是由美国马萨诸塞大学阿默斯特分校（UMass Amherst）于 2007 年发布的人脸识别基准数据集，是无约束环境下人脸验证（face verification）研究领域最具影响力的数据集之一。该数据集包含 13,233 张来自网络的名人人脸图像，涵盖 5,749 位不同个体，平均每位个体约 2-3 张照片。LFW…"
+---
+
 # LFW (Labeled Faces in the Wild)
 
 ## 数据集简介

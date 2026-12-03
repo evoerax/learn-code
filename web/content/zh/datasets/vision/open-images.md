@@ -1,3 +1,8 @@
+---
+title: "Open Images"
+description: "Open Images 是 Google 发布的大规模图像数据集，旨在为物体检测、实例分割、关系检测等任务提供丰富的训练数据。该数据集包含约 190 万张图像，覆盖 600 种物体类别，并提供图像级标签、边界框、分割掩码等多种标注形式。Open Images 于 2016…"
+---
+
 # Open Images
 
 ## 数据集简介

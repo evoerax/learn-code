@@ -1,3 +1,8 @@
+---
+title: "Wikipedia"
+description: "Wikipedia（维基百科）是全球最大的在线百科全书，由维基媒体基金会维护，自 2001 年上线以来已发展成为多语言、众包的知识库。该数据集通常指 Wikipedia 的结构化文本导出，用于 NLP 和 LLM 预训练。英文维基百科包含约 6 百万篇文章，总文本量约 20GB。Wikipedia…"
+---
+
 # Wikipedia
 
 ## 数据集简介

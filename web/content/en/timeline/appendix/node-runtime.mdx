@@ -1,0 +1,653 @@
+---
+title: Node.js Runtime
+description: "The Node.js runtime can be understood as:"
+---
+
+# Node.js Runtime
+
+The Node.js runtime can be understood as:
+
+```text
+A complete execution environment that lets JavaScript run directly
+on the operating system, outside of a browser.
+```
+
+It is not just a JS interpreter — it is composed of several parts:
+
+```text
+Node.js runtime
+= V8 JavaScript engine
++ libuv event loop / thread pool
++ Node standard library
++ Module system
++ C/C++ bindings
++ npm ecosystem
++ OS API wrappers
+```
+
+---
+
+## Node Runtime vs Browser Runtime
+
+JavaScript was originally designed to run in the browser.
+
+Browser runtime looks roughly like:
+
+```text
+Chrome / Safari / Firefox
+  ├── JavaScript engine
+  ├── DOM API
+  ├── BOM API
+  ├── fetch / WebSocket
+  ├── Canvas / WebGL
+  └── Browser security sandbox
+```
+
+Node runtime looks roughly like:
+
+```text
+Node.js
+  ├── V8 JavaScript engine
+  ├── fs file system API
+  ├── net / http / tls networking API
+  ├── child_process
+  ├── worker_threads
+  ├── stream
+  ├── crypto
+  ├── path / os
+  └── npm package system
+```
+
+So the same JavaScript:
+
+```js
+console.log("hello")
+```
+
+runs in both the browser and Node.
+
+But this only works in a browser:
+
+```js
+document.querySelector("button")
+```
+
+Because `document` is provided by the browser DOM runtime.
+
+And this only works in Node:
+
+```js
+const fs = require("fs")
+fs.readFileSync("a.txt", "utf8")
+```
+
+Because `fs` is provided by the Node runtime.
+
+---
+
+## What Happens When Node Starts
+
+When you run:
+
+```bash
+node app.js
+```
+
+Roughly this happens:
+
+```text
+OS creates the node process
+        ↓
+Node initializes the runtime
+        ↓
+Initializes V8 engine
+        ↓
+Initializes libuv event loop
+        ↓
+Initializes Node built-in modules
+        ↓
+Loads app.js
+        ↓
+Parses JavaScript source
+        ↓
+V8 compiles to bytecode / machine code
+        ↓
+Executes top-level code
+        ↓
+Async I/O handed off to libuv / OS
+        ↓
+When events complete, event loop calls back into JS
+```
+
+In short:
+
+```text
+V8 executes JavaScript.
+libuv handles the event loop, async I/O, and thread pool.
+Node standard library maps JS APIs to OS capabilities.
+```
+
+---
+
+## Core Components of Node Runtime
+
+### V8: The JavaScript Engine
+
+V8 is Google's open-source JavaScript engine used by both Chrome and Node.
+
+It handles:
+
+```text
+Parsing JavaScript
+Compiling JavaScript
+Executing JavaScript
+Optimizing hot code paths
+Managing JS objects
+Garbage collection
+```
+
+When you write:
+
+```js
+function add(a, b) {
+  return a + b
+}
+
+console.log(add(1, 2))
+```
+
+The CPU doesn't execute JS source directly. V8 does:
+
+```text
+JS source
+  ↓ parse
+AST
+  ↓ compile
+Bytecode
+  ↓ optimize
+Machine code
+  ↓ execute
+```
+
+V8 has both an interpreter and a JIT compiler:
+
+```text
+Ignition:  interprets bytecode
+TurboFan:  JIT-compiles hot paths to native machine code
+```
+
+This makes Node execution much closer to "dynamically compiled" than traditional interpreted languages.
+
+---
+
+### libuv: The Core of Node's Async Capability
+
+Node's most important characteristic is:
+
+```text
+Single-threaded JavaScript + async I/O + event loop
+```
+
+The engine behind this is libuv.
+
+libuv handles:
+
+```text
+Event loop
+Async file I/O
+Network I/O
+Timers
+Child process management
+Thread pool
+Cross-platform abstraction
+```
+
+Example:
+
+```js
+const fs = require("fs")
+
+fs.readFile("a.txt", "utf8", (err, data) => {
+  console.log(data)
+})
+
+console.log("after")
+```
+
+Output is typically:
+
+```text
+after
+file contents
+```
+
+Because:
+
+```text
+fs.readFile kicks off async read
+Node doesn't wait
+Continues executing console.log("after")
+When file read completes
+event loop fires the callback
+```
+
+---
+
+## The Event Loop
+
+Node's event loop is a continuously running scheduler:
+
+```text
+while tasks remain:
+    process timer callbacks
+    process I/O callbacks
+    process poll phase events
+    process setImmediate
+    process close callbacks
+    process microtasks
+```
+
+Common task types:
+
+```text
+setTimeout
+setInterval
+setImmediate
+Promise.then
+queueMicrotask
+process.nextTick
+fs callbacks
+net/http callbacks
+```
+
+Example:
+
+```js
+console.log("A")
+
+setTimeout(() => {
+  console.log("B")
+}, 0)
+
+Promise.resolve().then(() => {
+  console.log("C")
+})
+
+console.log("D")
+```
+
+Output:
+
+```text
+A
+D
+C
+B
+```
+
+Because:
+
+```text
+Synchronous code runs first: A, D
+Promise microtask runs next: C
+Timer callback runs last: B
+```
+
+---
+
+## Why Node Suits High-Concurrency I/O
+
+Traditional blocking model:
+
+```text
+one request → one thread → wait for DB/network
+```
+
+The thread is occupied during the wait.
+
+Node model:
+
+```text
+one JS main thread
+many sockets / I/O managed by OS and libuv
+JS callback fires when I/O completes
+```
+
+Node excels at:
+
+```text
+API servers
+Gateways
+BFF layers
+Real-time chat
+WebSocket
+Crawler orchestration
+Proxy services
+CLI tools
+Dev toolchains
+```
+
+Especially anything that spends most of its time waiting for I/O.
+
+---
+
+## What Node Is Not Good At
+
+The JS main thread is single-threaded.
+
+CPU-intensive code blocks the event loop:
+
+```js
+let total = 0
+
+for (let i = 0; i < 10_000_000_000; i++) {
+  total += i
+}
+
+console.log(total)
+```
+
+While this runs:
+
+```text
+HTTP requests can't be handled
+Timers can't fire
+Promise callbacks are stuck
+The whole service appears frozen
+```
+
+Solutions:
+
+```text
+worker_threads
+child_process
+cluster
+native addons
+Offload CPU work to another service
+Use a queue for async processing
+```
+
+---
+
+## What "Single-Threaded" Actually Means
+
+"Node is single-threaded" needs a qualifier:
+
+```text
+The thread executing JavaScript is single-threaded.
+But the Node process itself has more than one thread.
+```
+
+The Node process may contain:
+
+```text
+V8 main thread
+libuv thread pool
+GC threads
+Platform helper threads
+worker_threads
+Native library threads
+```
+
+More precisely:
+
+```text
+Your JS code runs on one main thread by default.
+Async I/O and some tasks are handled by OS/libuv/native threads.
+```
+
+---
+
+## libuv Thread Pool
+
+Some tasks can't rely on OS event notifications alone and require a thread pool:
+
+```text
+fs file I/O
+dns.lookup
+crypto.pbkdf2
+zlib compression
+Some native addons
+```
+
+Default libuv thread pool size is 4. You can change it:
+
+```bash
+UV_THREADPOOL_SIZE=16 node app.js
+```
+
+Example:
+
+```js
+const crypto = require("crypto")
+
+crypto.pbkdf2("password", "salt", 100000, 64, "sha512", () => {
+  console.log("done")
+})
+```
+
+This uses the libuv thread pool. Note: a larger pool isn't always faster — CPU, disk, memory, and context-switching overhead all play a role.
+
+---
+
+## Module System
+
+Node provides two module systems:
+
+**CommonJS:**
+
+```js
+const fs = require("fs")
+
+module.exports = {
+  hello() {
+    console.log("hello")
+  }
+}
+```
+
+**ESM:**
+
+```js
+import fs from "node:fs"
+
+export function hello() {
+  console.log("hello")
+}
+```
+
+When loading a module, Node:
+
+```text
+Resolves the path
+Finds the file
+Reads the source
+Wraps the module
+Executes top-level code
+Caches the module
+Returns exports
+```
+
+In CommonJS, the first `require` executes the module; subsequent calls return the cache:
+
+```js
+require("./a")
+require("./a")  // a.js top-level code only runs once
+```
+
+---
+
+## Built-in Modules
+
+| Module | Purpose |
+|---|---|
+| `fs` | File system |
+| `path` | Path manipulation |
+| `os` | OS information |
+| `http` / `https` | HTTP server and client |
+| `net` | TCP |
+| `tls` | TLS |
+| `dns` | DNS |
+| `crypto` | Cryptography |
+| `stream` | Streams |
+| `buffer` | Binary data |
+| `child_process` | Subprocesses |
+| `worker_threads` | Worker threads |
+| `cluster` | Multi-process |
+| `events` | Event emitter |
+| `zlib` | Compression |
+
+---
+
+## Buffer: Binary Data in Node
+
+Browsers mainly deal with strings, objects, and DOM. Node handles files, networks, and protocols — so it needs binary data:
+
+```js
+const buf = Buffer.from("hello")
+console.log(buf)
+// <Buffer 68 65 6c 6c 6f>
+```
+
+Buffer is Node's binary memory object. Common uses:
+
+```text
+Reading files
+Handling TCP packets
+Processing images / audio
+Encryption
+Protocol frames
+```
+
+---
+
+## Stream: Node's Streaming Model
+
+Don't read large files all at once:
+
+```js
+const data = fs.readFileSync("big.log")  // entire file into memory
+```
+
+Prefer streaming:
+
+```js
+const fs = require("node:fs")
+
+fs.createReadStream("big.log")
+  .on("data", chunk => {
+    console.log("chunk:", chunk.length)
+  })
+  .on("end", () => {
+    console.log("done")
+  })
+```
+
+Stream advantages:
+
+```text
+Process while reading
+Stable memory usage
+Works for large files
+Ideal for network transfer, proxying, upload/download
+```
+
+---
+
+## Memory
+
+Node JS objects are managed by V8. Key memory regions:
+
+```js
+console.log(process.memoryUsage())
+```
+
+```js
+{
+  rss: 52453376,
+  heapTotal: 8679424,
+  heapUsed: 6123456,
+  external: 1234567,
+  arrayBuffers: 456789
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `rss` | Physical memory used by the process |
+| `heapTotal` | V8 JS heap allocated |
+| `heapUsed` | JS heap actually in use |
+| `external` | V8 external memory (Buffer, native) |
+| `arrayBuffers` | ArrayBuffer/Buffer memory |
+
+If you hit `JavaScript heap out of memory`:
+
+```bash
+node --max-old-space-size=4096 app.js
+```
+
+For container memory limits, watch `rss`, not just `heapUsed`.
+
+---
+
+## Node vs Python Runtime
+
+| Dimension | Python | Node.js |
+|---|---|---|
+| Execution core | CPython bytecode VM | V8 JS engine |
+| Performance | Interpreted | JIT-compiled |
+| Concurrency | Threads / multiprocess / asyncio | Event loop / worker / cluster |
+| GIL | CPython has GIL | No GIL, but single JS main thread |
+| I/O | asyncio / threads / sync | Native event loop I/O |
+| CPU-heavy | Multiprocess / C extensions | worker_threads / subprocess / native |
+| Package manager | pip / venv / conda | npm / pnpm / yarn |
+| Binary data | bytes / memoryview | Buffer / ArrayBuffer |
+| Strengths | Data science, AI, scripting, backend | Web services, toolchains, frontend ecosystem, real-time I/O |
+
+---
+
+## Node vs Bun vs Deno
+
+| Runtime | JS Engine | Highlights |
+|---|---|---|
+| Node.js | V8 | Most mature, largest npm ecosystem |
+| Deno | V8 | Secure permissions, native TS, Web APIs |
+| Bun | JavaScriptCore | Fast startup, all-in-one toolchain |
+
+---
+
+## Why a Node Process Doesn't Exit
+
+```js
+setInterval(() => {
+  console.log("tick")
+}, 1000)
+```
+
+This never exits because the event loop has an active timer.
+
+A Node process exits when:
+
+```text
+Synchronous code is done
+No pending timers
+No pending I/O
+No active servers/sockets
+No active workers
+```
+
+To let a timer not block exit:
+
+```js
+const t = setInterval(() => {
+  console.log("tick")
+}, 1000)
+
+t.unref()
+```
+
+The difference between a CLI and a web server is exactly this: a CLI finishes and exits; a web server has active sockets so the event loop keeps running.
+
+---
+
+**TL;DR: Node runtime is not "a JS interpreter." It is a system runtime that uses JavaScript as its language, the event loop as its scheduling core, and is designed for I/O-intensive and server-side development. V8 runs JS. libuv runs the event loop and async I/O. The Node standard library exposes OS capabilities to JS.**

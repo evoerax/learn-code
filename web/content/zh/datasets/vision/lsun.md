@@ -1,3 +1,8 @@
+---
+title: "LSUN (Large-scale Scene Understanding)"
+description: "LSUN 是一个大规模场景理解数据集，由 Stanford University 于 2015 年发布。该数据集包含 1000 万张图像，涵盖 20 个场景类别（如卧室、客厅、厨房、餐厅等）和 35 个物体类别（如桌子、椅子、狗、猫等）。LSUN…"
+---
+
 # LSUN (Large-scale Scene Understanding)
 
 ## 数据集简介

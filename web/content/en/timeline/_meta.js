@@ -10,4 +10,5 @@ export default {
   '2010s': { title: '2010s' },
   '2020s': { title: '2020s' },
   'ais': { title: 'AIs' },
+  'appendix': { title: 'Appendix' },
 }

@@ -1,3 +1,8 @@
+---
+title: "Objaverse"
+description: "Objaverse 是由 Google Research 发布的大规模 3D 物体数据集，包含约 800K 个3D 模型，每个模型附带文本描述、材质属性、功能标签等信息。该数据集通过结合来自 Sketchfab、TF3DM 等平台的 3D 资源，并经过严格的质量筛选和标准化处理而构建。Objaverse 的规模是此前类似数据集（如 ShapeNet）的 10…"
+---
+
 # Objaverse
 
 ## 数据集简介

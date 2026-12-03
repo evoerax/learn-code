@@ -1,3 +1,8 @@
+---
+title: "WSC (Winograd Schema Challenge)"
+description: "Winograd Schema Challenge（Winograd模式挑战）是由Levesque等人于2011年提出的一种用于评估机器常识推理能力的基准测试。该数据集包含273个精心设计的问题，每个问题都基于一个包含歧义代词的句子，句子中某个词的指代需要利用世界知识才能正确判断。例如句子\"The city council refused the…"
+---
+
 # WSC (Winograd Schema Challenge)
 
 ## 数据集简介

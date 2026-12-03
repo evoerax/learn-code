@@ -1,0 +1,18 @@
+export default {
+  index: { title: "Overview" },
+  '###': { type: 'separator', title: "Subareas" },
+  "eda": { title: "EDA" },
+  "logic-synthesis": { title: "Logic synthesis" },
+  "hls": { title: "High-level synthesis" },
+  "placement-routing": { title: "Placement and routing" },
+  "timing-analysis": { title: "Timing analysis" },
+  "power-analysis": { title: "Power analysis" },
+  "hardware-verification": { title: "Hardware verification" },
+  "formal-hardware-verification": { title: "Formal hardware verification" },
+  "fpga-systems": { title: "FPGA systems" },
+  "asic-design-methods": { title: "ASIC design methods" },
+  "hardware-description-languages": { title: "Hardware description languages" },
+  "network-on-chip": { title: "Network-on-chip" },
+  "chip-security": { title: "Chip security" },
+  "reliable-hardware-design": { title: "Reliable hardware design" },
+}

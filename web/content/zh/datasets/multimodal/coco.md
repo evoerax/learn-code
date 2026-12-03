@@ -1,3 +1,8 @@
+---
+title: "COCO (Common Objects in Context)"
+description: "COCO 是微软发起创建的大规模目标检测、分割和图像描述数据集，自 2014 年发布以来已成为计算机视觉领域最具影响力的基准之一。该数据集主要包含日常复杂场景中的物体图像，涵盖了 80 个物体类别和超过 33 万张图像。COCO 提供多任务标注，包括目标检测边界框、实例分割、关键点检测、图像描述等复杂标注。COCO…"
+---
+
 # COCO (Common Objects in Context)
 
 ## 数据集简介

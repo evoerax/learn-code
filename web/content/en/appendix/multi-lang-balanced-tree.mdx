@@ -12,7 +12,7 @@ For the lighter “sum of even squares” exercise, see **[multi-lang & token co
 ## Token methodology
 
 - Encoder **`cl100k_base`** via `gpt-tokenizer`; counts **only the code inside each fence**.  
-- Strings must stay **identical** to `web/scripts/count-appendix-balanced-tree.mjs`. After edits run `pnpm run tokens:appendix:avl` and refresh the tables.  
+- Counts are calculated directly from both localized pages, and the command verifies that their code fences match. After edits run `pnpm run tokens:appendix:avl` and refresh both tables.
 - **Not** a performance or safety review (the C++ sample uses raw `new` and omits cleanup on purpose).
 
 ---

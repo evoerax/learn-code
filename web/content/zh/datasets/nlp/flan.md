@@ -1,3 +1,8 @@
+---
+title: "FLAN"
+description: "FLAN（Finetuned Language Net）是由 Google Research 开发的大规模指令微调数据集集合，用于提升语言模型的零样本和少样本能力。FLAN 汇集了超过 1800 个任务，涵盖对话、推理、代码生成等多个领域，通过指令格式化将各种任务统一为文本到文本的格式。该数据集首次于 2021 年发布，标志着…"
+---
+
 # FLAN
 
 ## 数据集简介

@@ -1,3 +1,8 @@
+---
+title: "Hateful Memes 数据集"
+description: "Hateful Memes是由Facebook AI Research（Meta）于2020年发布的多模态 meme 仇恨言论检测数据集，旨在研究图像和文本联合理解在仇恨言论检测中的作用。该数据集包含10,000个meme图像-文本配对，其中约5,000个被标注为仇恨内容（hateful），5,000个为无害内容（nothateful）。与传统的纯文本仇恨言…"
+---
+
 # Hateful Memes 数据集
 
 ## 数据集简介

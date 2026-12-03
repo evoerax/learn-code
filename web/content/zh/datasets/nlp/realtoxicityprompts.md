@@ -1,3 +1,8 @@
+---
+title: "RealToxicityPrompts"
+description: "RealToxicityPrompts 是由 Google Jigsaw 团队于 2022 年发布的大规模毒性检测数据集，专门用于评估语言模型在生成文本时产生有害内容的风险。该数据集包含超过 100 万条从真实网络文本中提取的提示（Prompts），涵盖了各种可能导致有毒回复的主题和语境。数据集的核心价值在于其\"挑战性\"设计——这些提示经过精心筛选，专门选取…"
+---
+
 # RealToxicityPrompts
 
 ## 数据集简介

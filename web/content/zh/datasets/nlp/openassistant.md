@@ -1,3 +1,8 @@
+---
+title: "OpenAssistant (Conversational AI Dataset)"
+description: "OpenAssistant 是由 LAION 和 open-assistant.io 社区于 2023 年联合发布的大规模对话数据集，旨在为对话 AI 研究提供开源、高质量的人类标注数据。该数据集包含约 161,000 条多轮对话消息，覆盖 35…"
+---
+
 # OpenAssistant (Conversational AI Dataset)
 
 ## 数据集简介

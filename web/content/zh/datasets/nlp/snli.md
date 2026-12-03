@@ -1,3 +1,8 @@
+---
+title: "SNLI (Stanford Natural Language Inference)"
+description: "SNLI 是由斯坦福大学于 2015 年发布的大规模自然语言推理数据集，是 NLU 领域最具影响力的基准之一。该数据集包含约 55 万个句子对，每个句子对标注了蕴含（entailment）、矛盾（contradiction）和中性（neutral）三种逻辑关系。SNLI 的发布推动了 BERT、GPT 等预训练模型在 NLU…"
+---
+
 # SNLI (Stanford Natural Language Inference)
 
 ## 数据集简介

@@ -1,3 +1,8 @@
+---
+title: "SEED-Bench Dataset"
+description: "SEED-Bench 是由上海人工智能实验室（Shanghai AI Lab）于 2023 年发布的多模态大语言模型（MLLM）综合评估基准，旨在系统评估 MLLM 在多种模态和任务类型上的表现。该数据集包含 19,000 多道选择题，涵盖 12 种感知能力和 4 种认知能力，涉及图像和视频两种模态。12…"
+---
+
 # SEED-Bench Dataset
 
 ## 数据集简介

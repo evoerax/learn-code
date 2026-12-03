@@ -12,7 +12,7 @@ description: 在 cl100k_base 下对比「AVL 插入 + 旋转」各主流语言�
 ## Token 说明
 
 - 分词器：**`cl100k_base`**（`gpt-tokenizer`），计**代码围栏内全文**。  
-- 与脚本 `web/scripts/count-appendix-balanced-tree.mjs` **逐字符对齐**；修改代码后执行 `pnpm run tokens:appendix:avl` 重算并更新下表。  
+- Token 数直接根据中英文页面的代码块计算，命令也会校验两种语言是否一致；修改示例后执行 `pnpm run tokens:appendix:avl` 重算并更新两份表格。
 - **仅供体量对比**：不讨论实际运行性能、内存安全（例如 C++ 示例为缩短篇幅使用 `new` 且未释放）。
 
 ---

@@ -1,3 +1,8 @@
+---
+title: "MMbench"
+description: "MMbench 是由上海人工智能实验室（Shanghai AI Lab）于 2023 年发布的多模态大语言模型（MLLM）评测基准，旨在提供全面的多模态能力评估。MMbench 包含 2,974 个选择题题目，涵盖 20 个能力维度，包括…"
+---
+
 # MMbench
 
 ## 数据集简介

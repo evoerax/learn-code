@@ -1,3 +1,8 @@
+---
+title: "AI2-THOR"
+description: "AI2-THOR（The Habitat of Objects）是 Allen Institute for AI（AI2）于 2018 年发布的交互式 3D 室内环境模拟平台，旨在支持具身人工智能（Embodied AI）研究。该平台包含 120 个高质量的 3D 室内场景，涵盖 4…"
+---
+
 # AI2-THOR
 
 ## 数据集简介

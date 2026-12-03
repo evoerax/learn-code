@@ -12,7 +12,7 @@ Each snippet below implements the **same behavior**: given a list of integers, r
 - Encoded with **`cl100k_base`** (close to many **GPT‑3.5 / GPT‑4** APIs; counted here with the `gpt-tokenizer` package).  
 - The count includes **every character inside the fence** (indentation, newlines, comments) and **excludes** the Markdown code-fence delimiters themselves.  
 - Useful as a rough **surface-area** proxy when you paste code into an LLM; other models (`o200k_base`, etc.) will shift the absolute counts.  
-- Numbers are tied to `web/scripts/count-appendix-snippets.mjs`. After editing a snippet, from `web/` run `pnpm run tokens:appendix` (or `node scripts/count-appendix-snippets.mjs`) and refresh the tables in both locales.
+- Numbers are calculated directly from the English and Chinese code fences; the command also verifies that both locales match. After editing a snippet, run `pnpm run tokens:appendix` from `web/` and refresh both tables.
 
 ---
 

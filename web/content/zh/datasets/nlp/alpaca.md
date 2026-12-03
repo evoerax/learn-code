@@ -1,3 +1,8 @@
+---
+title: "Alpaca Dataset"
+description: "Alpaca 是由斯坦福大学于 2023 年发布的指令跟随（Instruction-Following）数据集，旨在提升大语言模型的指令遵循能力。该数据集包含 52,000 条指令-following 示例，由 GPT-3.5 (text-davinci-003)…"
+---
+
 # Alpaca Dataset
 
 ## 数据集简介

@@ -1,3 +1,8 @@
+---
+title: "Falcon"
+description: "Falcon 数据集是由阿联酋技术创新研究所（Technology Innovation Institute, TII）发布的大规模高质量网页文本数据集，是训练 Falcon 系列开源大语言模型的核心语料。该数据集的独特之处在于其精细的过滤和去重流程，从原始 Common Crawl 数据中提取了约 5 万亿个 token 的高质量文本。Falcon…"
+---
+
 # Falcon
 
 ## 数据集简介

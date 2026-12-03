@@ -1,0 +1,18 @@
+export default {
+  index: { title: "总览" },
+  '###': { type: 'separator', title: "二级方向" },
+  "cs-education": { title: "CS 教育" },
+  "programming-education": { title: "编程教育" },
+  "autograding-systems": { title: "自动评测系统" },
+  "teaching-languages-environments": { title: "教学语言与环境" },
+  "online-learning-platforms": { title: "在线学习平台" },
+  "developer-tools": { title: "开发者工具" },
+  "ide-design": { title: "IDE 设计" },
+  "debugging-tools": { title: "调试工具" },
+  "build-tools": { title: "构建工具" },
+  "package-management-tools": { title: "包管理工具" },
+  "software-visualization": { title: "软件可视化" },
+  "program-understanding-tools": { title: "程序理解工具" },
+  "open-source-community-research": { title: "开源社区研究" },
+  "developer-experience": { title: "开发者体验 DevEx" },
+}

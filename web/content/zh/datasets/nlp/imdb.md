@@ -1,3 +1,8 @@
+---
+title: "IMDb (Internet Movie Database)"
+description: "IMDb 是由斯坦福大学 Andrew Maas 等人于 2011 年发布的大规模电影评论情感分类数据集，专门用于二分类情感分析任务。该数据集包含 50,000 条英文电影评论，其中训练集和测试集各 25,000 条，且正负样本均衡分布（各 12,500…"
+---
+
 # IMDb (Internet Movie Database)
 
 ## 数据集简介

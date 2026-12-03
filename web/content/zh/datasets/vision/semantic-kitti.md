@@ -1,3 +1,8 @@
+---
+title: "Semantic KITTI"
+description: "Semantic KITTI 是用于自动驾驶场景中点云语义分割的大规模基准数据集，由德国卡尔斯鲁厄理工学院（Karlsruhe Institute of Technology）和丰田研究院（Toyota Research Institute）于 2019 年联合发布。该数据集基于 KITTI…"
+---
+
 # Semantic KITTI
 
 ## 数据集简介

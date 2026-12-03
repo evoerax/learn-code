@@ -1,3 +1,8 @@
+---
+title: "TextVQA"
+description: "TextVQA 是一个需要阅读图像中文本的视觉问答数据集，由 Facebook AI Research (FAIR) 于 2019 年发布。该数据集包含 28,408 张来自自然场景的图像（如海报、书籍封面、产品包装、路标等），以及 45,336 个需要推理图像文本内容的问题。TextVQA…"
+---
+
 # TextVQA
 
 ## 数据集简介

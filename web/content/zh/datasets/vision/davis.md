@@ -1,3 +1,8 @@
+---
+title: "DAVIS (Densely Annotated Video Object Segmentation)"
+description: "DAVIS 是视频目标分割（Dense Video Object Segmentation）领域最具影响力的基准数据集，由瑞士苏黎世联邦理工学院（ETH Zurich）于 2016 年发布。该数据集专注于半监督视频目标分割任务，即给定视频第一帧的目标掩码，模型需要在后续帧中精确分割出目标物体。DAVIS 2016 包含 50 个高画质视频序列，共标注了 78…"
+---
+
 # DAVIS (Densely Annotated Video Object Segmentation)
 
 ## 数据集简介

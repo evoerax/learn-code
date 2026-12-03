@@ -1,3 +1,8 @@
+---
+title: "VoxCeleb"
+description: "VoxCeleb 是一个大规模说话人验证数据集，由牛津大学视觉几何组（VGG）于 2017 年发布，随后在 2019 年扩展为 VoxCeleb2。该数据集包含 1,251 位名人的约 153,000 段语音片段，这些语音来自 YouTube 视频，涵盖了访谈、新闻发布会、红毯活动等多种场景。VoxCeleb 的设计目的是评估说话人验证（speaker…"
+---
+
 # VoxCeleb
 
 ## 数据集简介

@@ -1,0 +1,163 @@
+---
+title: AST 与字节码
+description: "AST 和字节码都不是 Python 专属概念。它们是编译器、解释器、语言运行时里的通用概念，Python 只是也使用了它们。"
+---
+
+# AST 与字节码
+
+AST 和字节码都不是 Python 专属概念。它们是编译器、解释器、语言运行时里的通用概念，Python 只是也使用了它们。
+
+## 语言执行的通用流程
+
+```text
+源代码
+↓
+词法分析 / 语法分析
+↓
+AST
+↓
+语义分析 / 优化
+↓
+中间表示 IR / 字节码 / 机器码
+↓
+执行
+```
+
+不同语言走的路线不同。
+
+---
+
+## AST：几乎所有编程语言都会用
+
+AST = Abstract Syntax Tree，抽象语法树。只要一个工具需要"理解代码结构"，通常都会先把源码解析成 AST。
+
+| 语言 | 有 AST |
+|---|---|
+| Python | ✓ |
+| JavaScript | ✓ |
+| TypeScript | ✓ |
+| Java | ✓ |
+| Go | ✓ |
+| Rust | ✓ |
+| C / C++ | ✓ |
+| Swift | ✓ |
+| Kotlin | ✓ |
+
+以 JavaScript 为例：
+
+```js
+const x = 1 + 2
+```
+
+解析后变成：
+
+```text
+VariableDeclaration
+└── VariableDeclarator
+    ├── Identifier: x
+    └── BinaryExpression
+        ├── Literal: 1
+        ├── Operator: +
+        └── Literal: 2
+```
+
+所以 ESLint、Prettier、Babel、TypeScript 编译器都大量依赖 AST。
+
+---
+
+## 字节码：也不是 Python 专属
+
+字节码是"给某个虚拟机执行的中间指令"。
+
+| 语言 | 字节码 | 执行方式 |
+|---|---|---|
+| Python | CPython bytecode | Python VM |
+| Java | JVM bytecode | JVM / JIT |
+| Kotlin | JVM bytecode | JVM / JIT |
+| Scala | JVM bytecode | JVM / JIT |
+| Clojure | JVM bytecode | JVM / JIT |
+| C# | CIL / IL | .NET CLR / JIT |
+| F# | CIL / IL | .NET CLR / JIT |
+| JavaScript | 引擎内部字节码 | V8 / SpiderMonkey / JSC |
+| Lua | Lua bytecode | Lua VM |
+| Ruby | YARV bytecode | Ruby VM |
+| PHP | Zend opcodes | PHP 引擎 |
+| WebAssembly | WASM bytecode | 浏览器 / runtime |
+
+---
+
+## 能不能直接看到字节码？
+
+各语言对字节码的暴露程度不同。
+
+**Python** — 标准库自带 `dis` 模块：
+
+```python
+import dis
+
+def add(a, b):
+    return a + b
+
+dis.dis(add)
+```
+
+**Java** — 用 `javap` 反编译：
+
+```bash
+javac Main.java
+javap -c Main
+```
+
+**.NET** — 可以用 ILSpy 或 `ildasm` 查看 IL。
+
+**JavaScript** — 字节码是引擎内部细节，普通开发者通常不直接接触。V8 先把 JS 编译成内部字节码，再对热点代码 JIT 成机器码。
+
+---
+
+## C / C++ / Rust / Go 的路线
+
+这些语言通常不以"字节码虚拟机"为主要执行模型，而是直接编译到机器码：
+
+```text
+源码
+↓
+AST
+↓
+中间表示 IR（如 LLVM IR / SSA IR）
+↓
+机器码
+↓
+CPU 直接执行
+```
+
+C / C++ / Rust 常见路线：
+
+```text
+源码 → AST → LLVM IR → 目标平台机器码
+```
+
+Go 编译器也经历 AST、类型检查、SSA 中间表示，最终生成机器码。
+
+它们也有 AST，但最终通常生成机器码，而不是 VM 字节码。
+
+---
+
+## 三者的区别
+
+```text
+AST      给编译器 / 工具看的"代码结构树"
+字节码   给虚拟机执行的"中间指令"
+机器码   给 CPU 执行的"真实指令"
+```
+
+以 `return a + b` 为例：
+
+| 层级 | 表示 |
+|---|---|
+| AST | `Return → Add(a, b)` |
+| 字节码 | `LOAD a` / `LOAD b` / `ADD` / `RETURN` |
+| 机器码 | `mov …` / `add …` / `ret` |
+
+---
+
+**一句话总结：AST 几乎所有语言工具链都会用；字节码常见于 JVM、.NET、Python、Lua、Ruby、PHP、JavaScript 引擎、WebAssembly 等虚拟机体系；C / C++ / Rust / Go 则通常直接编译到机器码。**

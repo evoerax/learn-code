@@ -1,0 +1,18 @@
+export default {
+  index: { title: "总览" },
+  '###': { type: 'separator', title: "二级方向" },
+  "eda": { title: "EDA" },
+  "logic-synthesis": { title: "逻辑综合" },
+  "hls": { title: "高层次综合 HLS" },
+  "placement-routing": { title: "布局布线" },
+  "timing-analysis": { title: "时序分析" },
+  "power-analysis": { title: "功耗分析" },
+  "hardware-verification": { title: "硬件验证" },
+  "formal-hardware-verification": { title: "形式化硬件验证" },
+  "fpga-systems": { title: "FPGA 系统" },
+  "asic-design-methods": { title: "ASIC 设计方法" },
+  "hardware-description-languages": { title: "硬件描述语言" },
+  "network-on-chip": { title: "片上网络 NoC" },
+  "chip-security": { title: "芯片安全" },
+  "reliable-hardware-design": { title: "可靠硬件设计" },
+}

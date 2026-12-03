@@ -1,3 +1,8 @@
+---
+title: "CelebA (CelebFaces Attributes Dataset)"
+description: "CelebA 是由香港中文大学（CUHK）多媒体实验室于 2015 年发布的大规模人脸属性数据集，是人脸识别和属性分析领域最具影响力的开源数据集之一。该数据集包含 202,599 张名人人脸图像，每张图像标注了 40 种属性（如发型、面部表情、是否佩戴眼镜等）和 5 个关键点位置。图像均为高质量正面人脸，分辨率高达 178×218 像素。CelebA…"
+---
+
 # CelebA (CelebFaces Attributes Dataset)
 
 ## 数据集简介

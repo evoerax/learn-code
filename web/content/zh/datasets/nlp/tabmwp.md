@@ -1,3 +1,8 @@
+---
+title: "TabMWP"
+description: "TabMWP（Tabular Math Word Problems）是由 UCLA 和 Allen AI 于 2022 年创建的大规模表格数学推理数据集，包含约 9.5 万道数学应用题，每道题目都配有相关的表格上下文信息。数据来源于 SAT、SMT…"
+---
+
 # TabMWP
 
 ## 数据集简介

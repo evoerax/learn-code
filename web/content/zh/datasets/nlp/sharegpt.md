@@ -1,3 +1,8 @@
+---
+title: "ShareGPT (ShareGPT Conversation Dataset)"
+description: "ShareGPT 是一个收集自 ChatGPT/ GPT-4 用户真实对话的大规模开源数据集，由 anonymous-45472 等研究者于 2023 年初在 GitHub 上发布。该数据集包含超过 90,000 条用户与 AI 之间的多轮对话，涵盖编程助手、创意写作、数学求解、知识问答等广泛的对话场景。ShareGPT…"
+---
+
 # ShareGPT (ShareGPT Conversation Dataset)
 
 ## 数据集简介

@@ -1,3 +1,8 @@
+---
+title: "LibriSpeech"
+description: "LibriSpeech 是大规模英语语音识别数据集，来源于 LibriVox 有声书项目。该数据集由 1000 小时以上的英语朗读音频组成，文本来自公共领域书籍，覆盖多种说话风格和口音。数据集由 Ivan Medugno 创建，发布于 2015 年。LibriSpeech…"
+---
+
 # LibriSpeech
 
 ## 数据集简介

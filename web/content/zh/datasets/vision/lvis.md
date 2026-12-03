@@ -1,3 +1,8 @@
+---
+title: "LVIS 大词汇量实例分割数据集"
+description: "LVIS（Large Vocabulary Instance Segmentation）是由 Facebook AI Research（FAIR）发布的大规模实例分割基准数据集，专门设计用于评估具有大量物体类别的实例分割模型。与传统的实例分割数据集（如 COCO，仅 80 类）不同，LVIS 包含约 1200…"
+---
+
 # LVIS 大词汇量实例分割数据集
 
 ## 数据集简介

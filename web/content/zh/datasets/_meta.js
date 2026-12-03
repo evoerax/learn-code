@@ -5,6 +5,7 @@ export default {
     nlp: { title: '自然语言处理' },
     multimodal: { title: '多模态' },
     speech: { title: '语音' },
+    gui: { title: 'GUI Agent' },
     recommendation: { title: '推荐系统' },
     robotics: { title: '机器人' },
     medical: { title: '医学' },

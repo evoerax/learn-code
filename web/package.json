@@ -1,47 +1,62 @@
 {
-  "name": "nextra-docs-starter",
+  "name": "learn-code-web",
   "version": "1.0.0",
-  "description": "Nextra docs starter with search included.",
+  "private": true,
+  "description": "Bilingual computer science and AI knowledge base built with Next.js and Nextra.",
+  "packageManager": "pnpm@10.31.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "postbuild": "pagefind --site .next/server/app --output-path public/_pagefind",
-    "tokens:appendix": "node scripts/count-appendix-snippets.mjs",
-    "tokens:appendix:avl": "node scripts/count-appendix-balanced-tree.mjs"
+    "postbuild": "node scripts/build-search-index.mjs",
+    "typecheck": "next typegen && tsc --noEmit --incremental false",
+    "test": "node --test scripts/lib/content-files.test.mjs",
+    "content:audit": "node scripts/audit-content.mjs",
+    "content:audit:strict": "node scripts/audit-content.mjs --strict",
+    "content:currency": "node scripts/normalize-currency.mjs --write",
+    "content:frontmatter": "node scripts/normalize-frontmatter.mjs --write",
+    "content:links": "node scripts/normalize-internal-links.mjs --write",
+    "search:clean-temp": "node scripts/clean-search-index.mjs",
+    "check": "pnpm content:audit && pnpm typecheck && pnpm test",
+    "tokens:appendix": "node scripts/count-language-snippets.mjs content/en/appendix/multi-lang-token-compare.mdx content/zh/appendix/multi-lang-token-compare.mdx",
+    "tokens:appendix:avl": "node scripts/count-language-snippets.mjs content/en/appendix/multi-lang-balanced-tree.mdx content/zh/appendix/multi-lang-balanced-tree.mdx"
   },
   "repository": {
-    "type": "module",
-    "url": "https://github.com/phucbm/nextra-docs-starter"
+    "type": "git",
+    "url": "https://github.com/evoerax/learn-code.git"
   },
-  "author": "PHUCBM",
+  "author": "evoerax",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/phucbm/nextra-docs-starter/issues"
+    "url": "https://github.com/evoerax/learn-code/issues"
   },
-  "homepage": "https://github.com/phucbm/nextra-docs-starter#readme",
+  "homepage": "https://learn-code.evoerax.com",
   "dependencies": {
-    "@radix-ui/react-dialog": "^1.1.15",
-    "@tailwindcss/postcss": "^4.1.18",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
-    "cmdk": "^1.1.1",
-    "lucide-react": "^0.553.0",
-    "next": "^16.1.1",
-    "nextra": "^4.6.1",
-    "nextra-theme-docs": "^4.6.1",
-    "postcss": "^8.5.6",
-    "react": "^19.2.3",
-    "react-dom": "^19.2.3",
-    "tailwind-merge": "^3.4.0",
-    "tailwindcss": "^4.1.18"
+    "@radix-ui/react-dialog": "1.1.15",
+    "clsx": "2.1.1",
+    "cmdk": "1.1.1",
+    "katex": "0.16.45",
+    "lucide-react": "0.553.0",
+    "next": "16.1.1",
+    "nextra": "4.6.1",
+    "nextra-theme-docs": "4.6.1",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "server-only": "0.0.1",
+    "tailwind-merge": "3.4.0"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "4.1.18",
     "@types/node": "22.13.10",
     "@types/react": "19.0.10",
-    "gpt-tokenizer": "^2.4.1",
-    "pagefind": "^1.4.0",
-    "tw-animate-css": "^1.4.0",
-    "typescript": "^5.9.3"
+    "gpt-tokenizer": "2.9.0",
+    "pagefind": "1.4.0",
+    "postcss": "8.5.6",
+    "tailwindcss": "4.1.18",
+    "tw-animate-css": "1.4.0",
+    "typescript": "5.9.3"
   }
 }

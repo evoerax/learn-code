@@ -1,3 +1,8 @@
+---
+title: "BookCorpus"
+description: "BookCorpus 是一个大规模句子级文本数据集，包含约 11,038 部未出版书籍的 74,004,228 个句子。这些书籍来自 Smashwords 等免费在线图书馆，涵盖 romance、Fantasy、学位论文等多种类型。该数据集由多伦多大学和 Stanford 于 2015 年联合发布，主要用于训练 paragraph-level…"
+---
+
 # BookCorpus
 
 ## 数据集简介

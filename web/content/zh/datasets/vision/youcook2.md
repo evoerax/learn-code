@@ -1,3 +1,8 @@
+---
+title: "YouCook2"
+description: "YouCook2 是一个大规模的视频片段描述数据集，专注于烹饪教学视频。该数据集包含从 YouTube 收集的 2,000 个未剪辑的视频，每个视频平均时长约 5 分钟，共标注了 14,705 个独立的烹饪步骤描述。YouCook2 由 IBM Research Asia 和 NVIDIA 的研究团队于 2018…"
+---
+
 # YouCook2
 
 ## 数据集简介
